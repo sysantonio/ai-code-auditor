@@ -60,3 +60,5 @@ absolute imports and simple PHP class use declarations are covered; relative
 Python imports, PHP group imports, dynamic dispatch and fully qualified calls
 without an import are not covered by this rule. Keep the policy under independent
 review. A clean result is not proof of architectural isolation.
+
+For v0.4 use `exceptions: exceptions.json` on the same pinned Action. The policy is read from the exact base revision. See [exception policy](exceptions.md). A passing internal gate is not proof of no findings; totals, existing debt, waived rows and exception policy blocks are reported separately.

@@ -24,3 +24,17 @@ reported query candidate from being a real N+1. Measure query counts.
 
 External evidence, test-result import and MCP are separate optional commands.
 They never turn an incomplete source review into PASS or change the internal gate.
+
+
+## Cross-file Eloquent relationships (v0.4)
+
+PERF009 collects local single-namespace class declarations directly extending
+the imported Eloquent Model and simple relationship methods returning a known
+$this relation factory. It matches direct Model::all() or a supported
+Model::query()/with(...)->get() chain, including an immediately preceding
+collection assignment in the same statement block, to direct property accesses
+inside a simple foreach. Known literal with(...) and model $with entries are
+excluded. Ambiguous model declarations, rebindings, nested loops/closures and
+complex chains are not inferred. Inherited models, accessors, traits, dynamic
+queries, scopes and runtime eager loading can change behavior; absence of a
+signal is not proof against N+1. Validate candidates with measured query counts.

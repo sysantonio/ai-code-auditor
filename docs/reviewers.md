@@ -15,3 +15,7 @@ ai-code-auditor src --languages python,php --validate-review codex.json --valida
 ```
 
 Reports show the response count, exact verdict+severity agreement count and disagreement references. This validates structure and coverage, not reviewer independence, identity, truthfulness or tests. Even unanimous benign responses do not waive a deterministic signal. A human must review the evidence and authorize a baseline change or fix. This tool does not contact model APIs or configure agent credentials.
+
+### Named reviewer comparison (v0.4)
+
+Use `--reviewer codex=codex.json --reviewer claude=claude.json --reviewer gemini=gemini.json` instead of `--validate-review`. Labels are operator-attested, unique and unverified. The JSON report includes each reviewer's verdict counts and decision pairs for disagreements. Evidence/action prose is not copied into the matrix or workspace. No agent is contacted automatically and the response cannot waive a finding.
