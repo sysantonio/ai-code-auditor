@@ -1,6 +1,6 @@
 """Opt-in handoff to a reviewer who can inspect the same local checkout."""
 
-import json
+from .io import read_json
 
 
 PLANS = {
@@ -74,16 +74,11 @@ def task(findings):
 
 def validate(path, findings):
     """Validate structure and coverage only. Never execute or print answer text."""
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("review must be a regular JSON file")
-    with path.open("rb") as stream:
-        raw = stream.read(2 * 1024 * 1024 + 1)
-    if len(raw) > 2 * 1024 * 1024:
-        raise ValueError("review exceeds 2 MiB")
-    data = json.loads(raw.decode("utf-8-sig"))
+    data = read_json(path)
     if not isinstance(data, dict) or set(data) != {"reviews"} or not isinstance(data["reviews"], list):
         raise ValueError('expected {"reviews": [...]}')
     pending = {f["ref"] for f in findings}
+    decisions = {}
     for index, row in enumerate(data["reviews"], 1):
         if not isinstance(row, dict) or set(row) != set(FIELDS) or not all(
             isinstance(value, str) and value.strip() for value in row.values()
@@ -92,7 +87,18 @@ def validate(path, findings):
         if row["ref"] not in pending:
             raise ValueError(f"review {index}: unknown or repeated ref")
         pending.remove(row["ref"])
+        decisions[row["ref"]] = (row["verdict"], row["severity"])
         if row["severity"] not in SEVERITIES.get(row["verdict"], []):
             raise ValueError(f"review {index}: invalid verdict or severity")
     if pending:
         raise ValueError(f"missing reviews for {len(pending)} current findings")
+
+    return decisions
+
+
+def agreement(responses):
+    """Agreement is structural only; the findings and gate never change."""
+    refs = sorted(responses[0]) if responses else []
+    disagreements = [ref for ref in refs if len({r[ref] for r in responses}) > 1]
+    return {"responses": len(responses), "agreements": len(refs) - len(disagreements),
+            "disagreements": disagreements}

@@ -109,6 +109,13 @@ class Bindings(ast.NodeVisitor):
     def visit_Lambda(self, node):
         pass
 
+    def visit_ListComp(self, node):
+        # A comprehension target is local to the comprehension.
+        if node.generators:
+            self.visit(node.generators[0].iter)
+
+    visit_SetComp = visit_DictComp = visit_GeneratorExp = visit_ListComp
+
 
 def dotted(node):
     if isinstance(node, ast.Name):
@@ -129,6 +136,8 @@ class Checks(ast.NodeVisitor):
         self.visit(tree)
 
     def report(self, rule, node, detail):
+        if len(self.findings) >= 1000:
+            raise ValueError("file exceeds 1,000 findings")
         self.findings.append(Finding(
             rule, self.path, node.lineno, ".".join(self.scope) or "<module>",
             detail, ast.dump(node, include_attributes=False),
@@ -189,9 +198,13 @@ class Checks(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_ListComp(self, node):
-        saved = self.in_loop
+        saved, aliases = self.in_loop, self.aliases
+        self.aliases = aliases.copy()
         for generator in node.generators:
             self.visit(generator.iter)
+            for name in ast.walk(generator.target):
+                if isinstance(name, ast.Name):
+                    self.aliases[name.id] = None
             self.in_loop = True
             for condition in generator.ifs:
                 self.visit(condition)
@@ -200,7 +213,7 @@ class Checks(ast.NodeVisitor):
             self.visit(node.value)
         else:
             self.visit(node.elt)
-        self.in_loop = saved
+        self.in_loop, self.aliases = saved, aliases
 
     visit_SetComp = visit_DictComp = visit_ListComp
 
