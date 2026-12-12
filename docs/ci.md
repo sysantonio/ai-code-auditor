@@ -37,3 +37,26 @@ jobs:
 Use the actual import root for Python. The Action compares exact base and head snapshots, and requires complete Git objects. Keep workflow changes under independent review and configure the check as required separately. Report artifacts include paths, scope names and hashes: do not upload them to unapproved services. SARIF is produced but not automatically uploaded to GitHub code scanning. Configure that separately with appropriate permissions.
 
 Incomplete scans return 2 and no successful report. The Action deliberately logs only fixed summaries and numeric coverage. Missing parser dependencies, syntax errors, nonregular selected Git sources and limit violations cannot silently produce a passing result.
+
+
+## Trusted architecture policies (v0.3)
+
+Example policy in the repository's trusted base, architecture.json:
+
+~~~json
+{"version":1,"boundaries":[{"id":"domain-no-infra","language":"php","from":"Domain","deny":"App\\Infrastructure"}]}
+~~~
+
+Set the Action input architecture: architecture.json (relative to repository
+root). The action reads that exact regular Git blob from the supplied trusted
+base, not the head or dirty checkout. Layer paths are relative to the scanned
+source root. Use the same policy for both revisions; choose matching languages.
+Local commands can use --architecture FILE, or --architecture-base PATH with
+both Git revisions. The latter is recommended in CI. Baseline-file mode is
+intentionally incompatible with architecture policies.
+
+Policies match literal directory and namespace/module segment prefixes. Python
+absolute imports and simple PHP class use declarations are covered; relative
+Python imports, PHP group imports, dynamic dispatch and fully qualified calls
+without an import are not covered by this rule. Keep the policy under independent
+review. A clean result is not proof of architectural isolation.

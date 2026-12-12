@@ -7,7 +7,8 @@ import re
 import sys
 
 from . import __version__
-from .git_source import audit_git
+from .architecture import policy
+from .git_source import audit_git, read_architecture_policy
 from .io import read_json
 from .native import LANGUAGES
 from .report import compare, display
@@ -57,6 +58,9 @@ def main(argv=None):
     parser.add_argument("--format", choices=("text", "json", "sarif", "packet", "local-review"), default="text")
     parser.add_argument("--fail-on", choices=("all", "high"), default="all",
                         help="block all new signals (default), or only high investigation priority")
+    architecture = parser.add_mutually_exclusive_group()
+    architecture.add_argument("--architecture", type=Path, help="trusted operator-owned layer policy (local file)")
+    architecture.add_argument("--architecture-base", help="repository-relative architecture policy from exact trusted base commit")
     parser.add_argument("--validate-review", action="append", type=Path, help="validate 1–8 responses without waiving findings")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--baseline", type=Path, help="report additional findings")
@@ -70,14 +74,23 @@ def main(argv=None):
         parser.error("--validate-review cannot create a baseline")
     try:
         languages = language_selection(args.languages)
+        if args.architecture_base and not args.git_base:
+            raise ValueError("--architecture-base requires both Git revisions")
+        boundaries = (read_architecture_policy(args.root, args.git_base, args.architecture_base)
+                      if args.architecture_base else policy(read_json(args.architecture, 64 * 1024))
+                      if args.architecture else ())
+        if any(row["language"] not in languages for row in boundaries):
+            raise ValueError("architecture policy requires its selected languages")
+        if boundaries and (args.baseline or args.write_baseline):
+            raise ValueError("use exact Git comparison or a full scan with architecture policies")
         base_report = None
         if args.git_base:
-            base_report = audit_git(args.root, args.git_base, languages, allow_empty=True)
-            result = audit_git(args.root, args.git_head, languages)
+            base_report = audit_git(args.root, args.git_base, languages, allow_empty=True, boundaries=boundaries)
+            result = audit_git(args.root, args.git_head, languages, boundaries=boundaries)
             known = Counter(f.fingerprint for f in base_report.findings)
         else:
             known = baseline(args.baseline, languages)
-            result = audit_local(args.root, languages)
+            result = audit_local(args.root, languages, boundaries=boundaries)
         findings = result.findings
         if args.write_baseline:
             hashes = sorted(f.fingerprint for f in findings)
@@ -94,6 +107,7 @@ def main(argv=None):
             "base": args.git_base, "head": args.git_head,
             "files": result.files, "coverage": result.coverage,
             "bytes": result.bytes, "nodes": result.nodes,
+            "architectureBoundaries": len(boundaries),
             "total": len(findings), "existing": len(findings) - len(new),
             "new": len(new), "blocking": blocking, "failOn": args.fail_on,
             "verdict": "BLOCK" if blocking else "PASS",

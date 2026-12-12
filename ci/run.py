@@ -32,6 +32,8 @@ def execute():
     args = [str(target), "--languages", os.environ["ACA_LANGUAGES"],
             "--git-base", base, "--git-head", head, "--fail-on", os.environ["ACA_FAIL_ON"],
             "--format", "json"]
+    if os.environ.get("ACA_ARCHITECTURE"):
+        args += ["--architecture-base", os.environ["ACA_ARCHITECTURE"]]
     # Do not log repository-controlled identifiers into Actions command streams.
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as out, \
          tempfile.TemporaryFile(mode="w+", encoding="utf-8") as err:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 candidate
+
+- Add conservative Laravel and Doctrine foreach query signals and configurable Python/PHP architecture boundaries.
+- Read CI architecture policy from the exact trusted base commit.
+- Import lockfile-matched OSV and Semgrep reports without source snippets; report incomplete coverage.
+- Add local allowlisted MCP and revision-bound structural JUnit correction review.
+- Add regression fixtures and external scanner contracts. No automatic patches or model calls.
+
 ## 0.2.0 candidate
 
 - Preserve Python-only installation and existing fingerprint baseline behavior.

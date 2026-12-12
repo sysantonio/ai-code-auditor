@@ -9,3 +9,18 @@
 - Use isolated, resource-limited CI for untrusted source. Keep model credentials outside the analyzer. No automatic remediation, remote tenant system, server or deployment is introduced.
 
 Future work: language-aware import/dependency graph, lockfile advisory integrations, type/dataflow engines, scoped suppressions with expiry, measured fixes, review history and agent integration on top of validated evidence. Consider Go/Rust only if profiling demonstrates a substantial orchestration bottleneck; native parsing is already handled by compiled parsers.
+
+
+## PHP context and extensibility
+
+Framework rules identify a single namespace's simple class aliases, fully
+qualified framework names, direct typed parameters and known DB facade builder
+chains. Reassignment invalidates a typed parameter conservatively. Only repeated
+foreach body calls are classified, not the initial iterable expression or
+deferred nested functions. There is no complete PHP symbol table, relationship
+inference, property injection analysis or dynamic dispatch resolution. A
+Doctrine identity map, caches, eager loading or deliberate retry may prevent a
+reported query candidate from being a real N+1. Measure query counts.
+
+External evidence, test-result import and MCP are separate optional commands.
+They never turn an incomplete source review into PASS or change the internal gate.

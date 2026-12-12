@@ -123,7 +123,7 @@ def cycles(edges):
                 stack.append((target, iter(sorted(edges[target]))))
 
 
-def audit_sources(sources, languages, root_name, package_root=False, allow_empty=False):
+def audit_sources(sources, languages, root_name, package_root=False, allow_empty=False, boundaries=()):
     selected = tuple(sorted(set(languages)))
     if not selected or any(language not in LANGUAGES for language in selected):
         raise ValueError("unknown or empty language selection")
@@ -159,6 +159,9 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
                     raise ValueError("syntax tree exceeds 100,000 nodes")
                 checked = Checks(name, tree)
                 found = checked.findings
+                if boundaries:
+                    from .architecture import match_boundaries, python_imports
+                    found.extend(match_boundaries(name, language, list(python_imports(tree)), boundaries))
                 for key, finding in checked.duplicate_candidates:
                     duplicate_groups.setdefault(key, []).append(finding)
                 pending[module] = list(imports(tree, package))
@@ -167,7 +170,7 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
                 key = (language, extension == ".tsx")
                 if key not in parsers:
                     parsers[key] = parser_for(language, extension)
-                found, nodes = inspect(raw, name, language, extension, parsers[key])
+                found, nodes = inspect(raw, name, language, extension, parsers[key], boundaries)
             total_nodes += nodes
             if total_nodes > MAX_TOTAL_NODES or len(findings) + len(found) > MAX_FINDINGS:
                 raise ValueError("scan exceeds 2 million nodes or 20,000 findings")
@@ -202,14 +205,14 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
                  total_bytes, total_nodes)
 
 
-def audit_local(root, languages=("python",)):
+def audit_local(root, languages=("python",), boundaries=()):
     root = Path(root)
     def sources():
         for path in paths(root, languages):
             yield path.relative_to(root).as_posix(), read_regular(path)
     return audit_sources(sources(), languages, root.absolute().name,
                          package_root=(root / "__init__.py").is_file()
-                         and not (root / "__init__.py").is_symlink())
+                         and not (root / "__init__.py").is_symlink(), boundaries=boundaries)
 
 
 def scan(root):

@@ -3,7 +3,7 @@ import json
 from .scan import read_regular
 
 
-def read_json(path, limit=2 * 1024 * 1024):
+def decode_json(raw):
     def pairs(items):
         result = {}
         for key, value in items:
@@ -15,5 +15,9 @@ def read_json(path, limit=2 * 1024 * 1024):
     def invalid(_):
         raise ValueError("invalid JSON numeric constant")
 
-    return json.loads(read_regular(path, limit).decode("utf-8-sig"),
+    return json.loads(raw.decode("utf-8-sig"),
                       object_pairs_hook=pairs, parse_constant=invalid)
+
+
+def read_json(path, limit=2 * 1024 * 1024):
+    return decode_json(read_regular(path, limit))
