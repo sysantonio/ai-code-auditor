@@ -10,6 +10,8 @@ import xml.etree.ElementTree as ET
 from .__main__ import language_selection
 from .git_source import audit_git
 from .scan import read_regular
+from .plan import validate_plan
+from .io import read_json
 
 
 def junit(raw):
@@ -71,6 +73,7 @@ def main(argv=None):
     cli.add_argument("--test-head", required=True, help="operator-attested commit used for the tests")
     cli.add_argument("--junit", type=Path, required=True)
     cli.add_argument("--languages", default="python")
+    cli.add_argument("--plan", type=Path, help="reviewed correction plan for exact target checks")
     args = cli.parse_args(argv)
     try:
         if args.test_head != args.head or args.base == args.head:
@@ -81,13 +84,16 @@ def main(argv=None):
         a = Counter(f.fingerprint for f in old.findings)
         b = Counter(f.fingerprint for f in new.findings)
         removed, added = sum((a-b).values()), sum((b-a).values())
+        targets = validate_plan(read_json(args.plan), args.base, languages, a) if args.plan else set()
+        unresolved = sum(b[k] > 0 for k in targets)
         raw = read_regular(args.junit, 2 * 1024 * 1024)
         counts = junit(raw)
-        blocked = added > 0 or counts["failed"] > 0
+        blocked = added > 0 or counts["failed"] > 0 or unresolved > 0
         incomplete = removed == 0 or counts["skipped"] > 0
         verdict = "BLOCK" if blocked else "INCOMPLETE" if incomplete else "REVIEW"
         print(json.dumps({"schemaVersion": 1, "verdict": verdict, "base": args.base, "head": args.head,
                           "removedSignals": removed, "addedSignals": added, "existingSignals": sum((a&b).values()),
+                          "targetedSignals": len(targets), "unresolvedTargets": unresolved,
                           "testEvidence": counts, "testReportSha256": sha256(raw).hexdigest(),
                           "testRevisionAttestedByOperator": args.test_head, "provenanceVerified": False}, indent=2))
         return 1 if blocked else 2 if incomplete else 0
