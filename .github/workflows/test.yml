@@ -166,7 +166,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - run: python -m pip install .
+      - run: python -m pip install ".[pdf]" pypdf==5.5.0
       - run: python -m unittest tests.test_workspace tests.test_exceptions -v
       - name: Generate the synthetic client report
         run: |
@@ -174,6 +174,8 @@ jobs:
           google-chrome --headless --no-sandbox --disable-gpu --dump-dom "file://$GITHUB_WORKSPACE/workspace-demo/client-report.html" > "$RUNNER_TEMP/report-dom.html"
           grep -q 'Observed signal history' "$RUNNER_TEMP/report-dom.html"
           grep -q 'Rule inventory and investigation plan' "$RUNNER_TEMP/report-dom.html"
+          python -c "from pypdf import PdfReader; r=PdfReader('workspace-demo/client-report.pdf'); text=' '.join(p.extract_text() for p in r.pages); assert len(r.pages)>=1 and 'Scope and limitations' in text and 'service.py' not in text; print('PDF pages:',len(r.pages))"
+          pdftoppm -f 1 -l 1 -r 120 -png workspace-demo/client-report.pdf workspace-demo/report-preview
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: synthetic-client-report
@@ -273,3 +275,54 @@ jobs:
           python -m ai_code_auditor.evidence --psalm "$RUNNER_TEMP/psalm.json" > "$RUNNER_TEMP/psalm-projected.json" || status=$?
           test "$status" -eq 1
           jq -e '.signals>0 and any(.providers[0].signals[]; .rule=="InvalidReturnType" or .rule=="InvalidReturnStatement")' "$RUNNER_TEMP/psalm-projected.json"
+
+  incremental-and-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Benchmark incremental cache and verify exact parity
+        run: python -m scripts.benchmark_cache
+      - name: Build controlled scanner image and exercise isolated profiles
+        run: |
+          docker build --pull -t aca-ci-scanner -f examples/isolation/Dockerfile examples/isolation
+          image=$(docker image inspect --format '{{.Id}}' aca-ci-scanner)
+          python -m scripts.isolation_demo "$image"
+
+  portable-windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Assemble portable runtime
+        shell: pwsh
+        run: |
+          python beta/package.py "$env:RUNNER_TEMP/ACA portable"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Relocate and validate exact package
+        shell: pwsh
+        run: |
+          Move-Item "$env:RUNNER_TEMP/ACA portable" "$env:RUNNER_TEMP/AI Code Auditor Beta"
+          Set-Location "$env:RUNNER_TEMP/AI Code Auditor Beta"
+          $env:PYTHONPATH = "C:/invalid-global-path"
+          & ".\runtime\python.exe" -B beta/start.py --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ".\runtime\python.exe" -B -m unittest tests.test_multilang tests.test_eloquent tests.test_cache -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: AI-Code-Auditor-Beta-Windows-x64
+          path: ${{ runner.temp }}/AI Code Auditor Beta/
+          if-no-files-found: error
+          retention-days: 14
