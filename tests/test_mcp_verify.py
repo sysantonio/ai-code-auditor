@@ -101,3 +101,40 @@ class LocalIntegrationTests(unittest.TestCase):
         self.assertEqual(self.run_cli(verify,args,1)["verdict"],"BLOCK")
         report.write_text('<testsuite><testcase><skipped/></testcase></testsuite>')
         self.assertEqual(self.run_cli(verify,args,2)["verdict"],"INCOMPLETE")
+
+
+    def test_expired_exception_blocks_existing_and_proposed_policy_is_ignored(self):
+        self.git("init", "-q")
+        app = self.root / "app.py"
+        app.write_text("import time\nasync def job():\n    time.sleep(1)\n", encoding="utf-8")
+        full = self.run_cli(audit, [str(self.root),"--format","json"], 1)
+        fingerprint = full["findings"][0]["fingerprint"]
+        exceptions = self.root / "exceptions.json"
+        row = {"id":"legacy", "fingerprint":fingerprint, "owner":"Maintainer",
+               "reason":"Approved fixture with controlled delay","expires":"2000-01-01"}
+        exceptions.write_text(json.dumps({"version":1,"exceptions":[row]}))
+        base = self.commit()
+        exceptions.write_text(json.dumps({"version":1,"exceptions":[dict(row,expires="9999-12-31")]}))
+        app.write_text("# layout only\n"+app.read_text())
+        head = self.commit()
+        result = self.run_cli(audit,[str(self.root),"--git-base",base,"--git-head",head,
+            "--exceptions-base","exceptions.json","--format","json"],1)
+        self.assertEqual(result["new"],0)
+        self.assertEqual(result["policyBlocking"],1)
+        self.assertEqual(result["exceptions"][0]["state"],"expired")
+        self.assertEqual(result["verdict"],"BLOCK")
+
+    def test_named_reviewers_show_disagreement_without_waiving(self):
+        (self.root/"app.py").write_text("import time\nasync def job():\n    time.sleep(1)\n")
+        report=self.run_cli(audit,[str(self.root),"--format","json"],1)
+        ref=report["findings"][0]["ref"]
+        response={"ref":ref,"verdict":"benign","severity":"none","evidence":"fixture",
+                  "test":"check scheduler","action":"review manually"}
+        a,b=self.root/"a.json",self.root/"b.json"
+        a.write_text(json.dumps({"reviews":[response]}))
+        b.write_text(json.dumps({"reviews":[dict(response,verdict="confirmed",severity="medium")]}))
+        result=self.run_cli(audit,[str(self.root),"--format","json","--reviewer","codex="+str(a),
+                                   "--reviewer","claude="+str(b)],1)
+        self.assertFalse(result["reviewMatrix"]["identityVerified"])
+        self.assertEqual(result["reviewMatrix"]["disagreements"][0]["decisions"]["codex"],["benign","none"])
+        self.assertEqual(result["blocking"],1)

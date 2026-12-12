@@ -46,7 +46,7 @@ jobs:
           python-version: '3.12'
       - run: |
           python -m pip install --only-binary=:all: -r requirements-multilang.txt
-      - run: python -m unittest tests.test_multilang tests.test_v02 tests.test_context tests.test_evidence tests.test_mcp_verify -v
+      - run: python -m unittest discover -v
       - name: Verify the seven-language example and machine-readable coverage
         run: |
           status=0
@@ -155,3 +155,28 @@ jobs:
           python -m ai_code_auditor.evidence --semgrep "$RUNNER_TEMP/semgrep.json" > "$RUNNER_TEMP/projected.json" || status=$?
           test "$status" -eq 1
           python -c "import json; r=json.load(open('$RUNNER_TEMP/projected.json')); assert r['verdict']=='BLOCK' and r['signals']==1; print(r)"
+
+  workspace-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - run: python -m unittest tests.test_workspace tests.test_exceptions -v
+      - name: Generate the synthetic client report
+        run: |
+          python -m scripts.workspace_demo
+          google-chrome --headless --no-sandbox --disable-gpu --dump-dom "file://$GITHUB_WORKSPACE/workspace-demo/client-report.html" > "$RUNNER_TEMP/report-dom.html"
+          grep -q 'Observed signal history' "$RUNNER_TEMP/report-dom.html"
+          grep -q 'Rule inventory and investigation plan' "$RUNNER_TEMP/report-dom.html"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: synthetic-client-report
+          path: workspace-demo/
+          if-no-files-found: error
+          retention-days: 14

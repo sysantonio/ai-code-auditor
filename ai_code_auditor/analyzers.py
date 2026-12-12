@@ -41,7 +41,8 @@ def signal(rule, severity, path, line):
 
 def phpstan(doc):
     doc = mapping(doc)
-    totals, files = mapping(doc.get("totals")), mapping(doc.get("files"))
+    totals = mapping(doc.get("totals"))
+    files = {} if doc.get("files") == [] else mapping(doc.get("files"))
     errors = array(doc.get("errors"))
     need(len(files) <= MAX and number(totals.get("errors")) == len(errors))
     signals = []
