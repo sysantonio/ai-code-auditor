@@ -31,7 +31,8 @@ runs:
         python-version: '3.12'
     - name: Install pinned binary parser wheels
       shell: bash
-      run: python -I -m pip install --only-binary=:all: --disable-pip-version-check -r "$GITHUB_ACTION_PATH/requirements-multilang.txt"
+      run: |
+        python -I -m pip install --only-binary=:all: --disable-pip-version-check -r "$GITHUB_ACTION_PATH/requirements-multilang.txt"
     - id: audit
       shell: bash
       env:
