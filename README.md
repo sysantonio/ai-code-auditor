@@ -63,6 +63,9 @@ By default all new signals block. `--fail-on high` blocks only new security-rela
 | SEC001 | Python | Explicit shell=True on recognized subprocess calls |
 | SEC002 | Python | Recognized pickle deserialization calls |
 | SEC003 | PHP | Direct named shell execution calls |
+| PERF007 | PHP | Laravel framework API query candidates in foreach bodies |
+| PERF008 | PHP | Typed Doctrine query candidates in foreach bodies |
+| ARCH003 | Python, PHP | Explicit configured dependency boundary |
 
 All checks are syntactic. A detected call may be safe, intentionally sequential or protected by an invariant. Do not equate receiver names with actual database adapters or interpret a branch count as cyclomatic complexity. Duplicate bodies ignore docstrings and layout, not renamed variables; only functions with at least eight statements and 60 AST nodes, without nested definitions, are considered. Python architecture analysis does not yet resolve non-Python module graphs.
 
@@ -81,4 +84,20 @@ python -m ai_code_auditor ai_code_auditor --format json
 
 The test workflow includes Python compatibility, real grammar fixtures on Windows/Linux, a reusable Action contract test, and read-only pilots against pinned Migration Guard, SQL Time Machine and SlotProof revisions. Signals from real projects need individual review. No repository is changed by a pilot.
 
-The v0.2 line does not yet include a dependency vulnerability database, full type/dataflow analysis, automated fixes, non-Python cross-module resolution, or automatic calls to Codex/Claude/Gemini. No license change.
+## Context and external evidence (v0.3)
+
+- Laravel: recognized DB facade calls, builder chains and explicitly typed
+  Eloquent/query builder parameters in foreach bodies (PERF007).
+- Symfony/Doctrine: explicitly typed manager, repository, query and DBAL
+  connection calls in foreach bodies (PERF008). These are query candidates,
+  not proof of N+1 or lazy-loaded relationship access.
+- Architecture: optional operator-defined import boundaries for Python absolute
+  imports and PHP simple class imports (ARCH003).
+- Dependency inventory and OSV/Semgrep report imports, local read-only MCP,
+  and revision-bound correction review using JUnit evidence.
+
+See [external evidence and fix review](docs/evidence.md),
+[local MCP setup](docs/mcp.md), and [trusted CI policies](docs/ci.md).
+No full type/dataflow analysis, dependency advisory database bundled with the
+tool, automatic patching, multi-language cross-module graph, dashboard, or
+automatic calls to Codex/Claude/Gemini. No license change.

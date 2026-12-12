@@ -1,0 +1,6 @@
+rules:
+  - id: fixture-print
+    message: Deliberate scanner adapter test signal.
+    severity: WARNING
+    languages: [python]
+    pattern: print($X)
