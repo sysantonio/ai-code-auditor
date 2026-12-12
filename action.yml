@@ -16,6 +16,9 @@ inputs:
   architecture:
     description: Optional repository-relative architecture policy from trusted base commit
     default: ''
+  exceptions:
+    description: Optional repository-relative exception policy from trusted base commit
+    default: ''
   fail-on:
     description: all or high investigation priority
     default: 'all'
@@ -45,4 +48,5 @@ runs:
         ACA_LANGUAGES: ${{ inputs.languages }}
         ACA_FAIL_ON: ${{ inputs.fail-on }}
         ACA_ARCHITECTURE: ${{ inputs.architecture }}
+        ACA_EXCEPTIONS: ${{ inputs.exceptions }}
       run: python -I "$GITHUB_ACTION_PATH/ci/run.py"

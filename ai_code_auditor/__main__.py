@@ -8,7 +8,8 @@ import sys
 
 from . import __version__
 from .architecture import policy
-from .git_source import audit_git, read_architecture_policy
+from .git_source import audit_git, read_architecture_policy, read_policy_blob
+from .exceptions import policy as exception_policy, apply as apply_exceptions, digest, ID
 from .io import read_json
 from .native import LANGUAGES
 from .report import compare, display
@@ -61,7 +62,12 @@ def main(argv=None):
     architecture = parser.add_mutually_exclusive_group()
     architecture.add_argument("--architecture", type=Path, help="trusted operator-owned layer policy (local file)")
     architecture.add_argument("--architecture-base", help="repository-relative architecture policy from exact trusted base commit")
-    parser.add_argument("--validate-review", action="append", type=Path, help="validate 1–8 responses without waiving findings")
+    exceptions = parser.add_mutually_exclusive_group()
+    exceptions.add_argument("--exceptions", type=Path, help="operator-owned exceptions file")
+    exceptions.add_argument("--exceptions-base", help="repository-relative exceptions file in trusted base")
+    reviewers = parser.add_mutually_exclusive_group()
+    reviewers.add_argument("--validate-review", action="append", type=Path, help="validate 1–8 responses without waiving findings")
+    reviewers.add_argument("--reviewer", action="append", help="label=answers.json (operator-attested identity)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--baseline", type=Path, help="report additional findings")
     mode.add_argument("--write-baseline", type=Path, help="create a new local baseline and exit")
@@ -70,10 +76,17 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if bool(args.git_base) != bool(args.git_head):
         parser.error("--git-base and --git-head must be supplied together")
-    if args.validate_review and args.write_baseline:
+    if (args.validate_review or args.reviewer) and args.write_baseline:
         parser.error("--validate-review cannot create a baseline")
     try:
         languages = language_selection(args.languages)
+        if args.exceptions_base and not args.git_base:
+            raise ValueError("--exceptions-base requires both Git revisions")
+        if (args.exceptions or args.exceptions_base) and args.write_baseline:
+            raise ValueError("exceptions cannot create a baseline")
+        waivers = (exception_policy(read_policy_blob(args.root, args.git_base, args.exceptions_base))
+                   if args.exceptions_base else exception_policy(read_json(args.exceptions, 512 * 1024))
+                   if args.exceptions else [])
         if args.architecture_base and not args.git_base:
             raise ValueError("--architecture-base requires both Git revisions")
         boundaries = (read_architecture_policy(args.root, args.git_base, args.architecture_base)
@@ -101,6 +114,8 @@ def main(argv=None):
             print(f"Baseline created for {len(hashes)} findings in {result.files} files.")
             return 0
         new = list(compare(findings, known, args.fail_on))
+        exception_status = apply_exceptions(findings, new, waivers)
+        policy_blocking = sum(r["state"] in {"expired", "ambiguous"} for r in exception_status)
         blocking = sum(f["blocking"] for f in new)
         report = {
             "schemaVersion": 1, "toolVersion": __version__,
@@ -110,7 +125,13 @@ def main(argv=None):
             "architectureBoundaries": len(boundaries),
             "total": len(findings), "existing": len(findings) - len(new),
             "new": len(new), "blocking": blocking, "failOn": args.fail_on,
-            "verdict": "BLOCK" if blocking else "PASS",
+            "verdict": "BLOCK" if blocking or policy_blocking else "PASS",
+            "scanMode": "git" if args.git_base else "baseline" if args.baseline else "full",
+            "ruleTotals": dict(sorted(Counter(f.rule for f in findings).items())),
+            "policyDigest": digest({"architecture": boundaries, "exceptions": waivers, "failOn": args.fail_on}),
+            "exceptions": exception_status,
+            "policyBlocking": policy_blocking,
+            "waived": sum("exception" in f for f in new),
             "findings": new,
         }
         if base_report is not None:
@@ -121,8 +142,26 @@ def main(argv=None):
             responses = [validate(path, new) for path in args.validate_review]
             report["reviewAgreement"] = agreement(responses)
             print(f"Review structure valid for {len(new)} findings. Gate unchanged.", file=sys.stderr)
+        if args.reviewer:
+            if len(args.reviewer) > 8:
+                raise ValueError("at most eight reviewer responses")
+            decisions = {}
+            for entry in args.reviewer:
+                label, sep, path = entry.partition("=")
+                if not sep or not ID.fullmatch(label) or label in decisions or not path:
+                    raise ValueError("use unique reviewer labels: label=answers.json")
+                decisions[label] = validate(Path(path), new)
+            report["reviewAgreement"] = agreement(list(decisions.values()))
+            report["reviewMatrix"] = {
+                "identityVerified": False,
+                "reviewers": [{"label": label, "verdicts": dict(sorted(Counter(v[0] for v in rows.values()).items()))}
+                              for label, rows in sorted(decisions.items())],
+                "disagreements": [{"ref": ref, "decisions": {label: list(rows[ref])
+                                   for label, rows in sorted(decisions.items())}}
+                                  for ref in report["reviewAgreement"]["disagreements"]],
+            }
         display(args.format, report)
-        return int(bool(blocking))
+        return int(bool(blocking or policy_blocking))
     except (ValueError, OSError, RecursionError) as exc:
         # Keep JSON/SARIF stdout empty on incomplete analysis.
         print(f"Cannot complete review: {exc}", file=sys.stderr)

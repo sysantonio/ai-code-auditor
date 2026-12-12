@@ -98,8 +98,8 @@ def audit_git(root, ref, languages, allow_empty=False, boundaries=()):
                          allow_empty=allow_empty, boundaries=boundaries)
 
 
-def read_architecture_policy(root, ref, path):
-    """Read the exact regular policy blob from the operator-selected base."""
+def read_policy_blob(root, ref, path):
+    """Read an exact regular policy blob from the operator-selected base."""
     if not isinstance(path, str) or "\\" in path or ":" in path:
         raise ValueError("use a literal repository-relative policy path")
     safe_name(path)
@@ -107,14 +107,18 @@ def read_architecture_policy(root, ref, path):
     revision(top, ref)
     record = git(top, "ls-tree", "-z", "-l", "--full-tree", ref, "--", path, limit=4096)
     if record.count(b"\0") != 1:
-        raise ValueError("architecture policy missing in trusted base")
+        raise ValueError("policy missing in trusted base")
     meta, name = record[:-1].split(b"\t", 1)
     mode, kind, oid, size = meta.split()
     if name.decode("utf-8") != path or mode not in {b"100644", b"100755"} or kind != b"blob" or not size.isdigit() or int(size) > 65536:
-        raise ValueError("architecture policy must be a regular base blob up to 64 KiB")
+        raise ValueError("policy must be a regular base blob up to 64 KiB")
     raw = git(top, "cat-file", "blob", oid.decode("ascii"), limit=65536)
     if len(raw) != int(size):
         raise ValueError("architecture policy size mismatch")
     from .io import decode_json
+    return decode_json(raw)
+
+
+def read_architecture_policy(root, ref, path):
     from .architecture import policy
-    return policy(decode_json(raw))
+    return policy(read_policy_blob(root, ref, path))
