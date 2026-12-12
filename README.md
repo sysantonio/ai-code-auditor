@@ -1,104 +1,84 @@
 # AI Code Auditor
 
-A checkout refactor passes the tests. It also blocks the event loop, runs a query per product and silently drops unexpected errors. **Which of those problems did this pull request introduce?**
+**Find new code-review signals before merging a change.** An offline, deterministic analyzer for human and AI-assisted development. Python AST plus optional pinned Tree-sitter grammars for PHP, JavaScript, TypeScript (including TSX), Go, Rust and Java.
 
-This Python CLI compares a local source tree against a reviewed baseline. It uses the standard library's abstract syntax tree (AST) and import graph, so the same inputs give the same review on a fixed Python version. It works with human or AI-assisted changes and makes no claim about authorship. An optional text packet helps you ask an assistant for a second opinion.
+The auditor never executes or imports target application code, sends source to an AI service, or applies fixes. Results are investigation signals, not confirmed vulnerabilities or guarantees of correctness.
 
-## Try the checkout example
+## Quick start
 
-Run from this repository with Python 3.11 or newer. No installation, provider credentials or network connection required.
-
-```sh
-python3 -m ai_code_auditor examples/checkout
-```
-
-The example deliberately exits with code **1**. Each result includes a suggested fix.
-
-| Location | Check | What to investigate |
-| --- | --- | --- |
-| [orders.py, line 3](examples/checkout/orders.py#L3) | ARCH001 | Orders imports pricing, which imports orders for a country constant. Where should the configuration live? |
-| [orders.py, line 9](examples/checkout/orders.py#L9) | PERF001 | `pause` is an alias for `time.sleep`. Can other tasks progress during the delay? |
-| [orders.py, line 12](examples/checkout/orders.py#L12) | PERF002 | Buying 40 products makes 40 calls to `cursor.execute`. Can one query preserve quantities and ordering? |
-| [pricing.py, line 8](examples/checkout/pricing.py#L8) | REL001 | Any exception can cause checkout to return the untaxed total. Which failure should actually trigger a fallback? |
-
-To install the command in an active virtual environment, run `python3 -m pip install .` from this checkout. The build uses setuptools. The installed command has no third-party runtime dependencies.
-
-## Gate regressions in a pull request
-
-Run the installed command against the **base revision** first. Use an import root such as `src` or a single package directory. Review existing findings before accepting the baseline.
+Python 3.11+ for the Python-only core; the full parser set is tested with Python 3.12 on Linux and Windows.
 
 ```sh
-ai-code-auditor src --write-baseline review-baseline.json
+python -m pip install .
+ai-code-auditor examples/checkout
 ```
 
-Keep that snapshot from the base revision. On the proposed revision, use the same relative source root, Python version and auditor version.
+For the seven-language mode:
 
 ```sh
-ai-code-auditor src --baseline review-baseline.json
-ai-code-auditor src --baseline review-baseline.json --format json > review.json
+python -m pip install --only-binary=:all: -r requirements-multilang.txt
+python -m pip install --no-deps .
+ai-code-auditor examples/polyglot --languages all --format json
 ```
+
+The deliberately problematic polyglot example exits 1. Python is still the default, so old commands do not start requiring native parsers. Choose a comma-separated selection (e.g. `python,php`) or `all`. No selected files or an invalid/unavailable required parser returns exit 2; reports include per-language counts, including zero coverage. A selected language with no files does not establish that the project uses that language.
+
+## Review workflow
+
+```sh
+# Scan exact committed revisions (no working-tree source is analyzed):
+ai-code-auditor src --languages all --git-base FULL_BASE_SHA --git-head FULL_HEAD_SHA --format json
+
+# Alternatively, create a reviewed local baseline:
+ai-code-auditor src --languages python --write-baseline review-baseline.json
+ai-code-auditor src --languages python --baseline review-baseline.json --format sarif
+```
+
+Compare exact base and candidate commits, not necessarily their merge base. For pull requests, fetch both revisions and choose the base deliberately; a divergent target branch may change the result. The analyzer reads regular Git blobs via Git, not target build scripts. A local scan uses the working tree; version 2 baselines bind language selection and tool version. Legacy version 1 Python baselines remain supported. Baseline fingerprints are occurrence-counted; an additional identical call is a new finding. Treat baselines as reviewed policy, not as evidence that findings are benign.
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | No new findings, or baseline created successfully |
-| 1 | New findings. JSON still contains a complete report |
-| 2 | Invalid arguments, unreadable input or incomplete analysis. See stderr |
+| 0 | Within configured gate, or baseline created |
+| 1 | At least one new blocking signal |
+| 2 | Incomplete analysis, invalid input or usage |
 
-JSON includes `files`, `total`, `existing`, `new` and a `findings` array containing only new occurrences. Without a baseline, every finding is new. Snapshot creation uses exclusive mode so an existing baseline cannot be overwritten by mistake. Refresh it in a separate reviewed change after fixes.
+By default all new signals block. `--fail-on high` blocks only new security-related high-investigation-priority signals; other new signals remain visible. Priority is not proven severity.
 
-**How matching works.** Each fingerprint hashes the rule, relative file path, enclosing definition and a normalized AST fragment or canonical import cycle. Comments and line shifts do not affect the hash. A repeated fingerprint consumes one baseline occurrence, so adding a second identical call still raises a finding. Identical calls in the same scope are interchangeable. The reported line is the unmatched occurrence. Renames and changes to call arguments can surface as new findings.
+## Supported rules
 
-## Ask your existing assistant for a review
+| ID | Languages | Signal |
+| --- | --- | --- |
+| PERF001 | Python | Direct known synchronous calls inside async functions |
+| PERF002 | Python | Conventional database receiver execute in repeated code |
+| PERF003 | JavaScript, TypeScript | Await inside a loop |
+| PERF004 | PHP | Database-like calls inside a loop |
+| PERF005 | Go | Defer inside a loop |
+| PERF006 | Java | Database-like execution inside a loop |
+| ARCH001 | Python | Representative cycles of unconditional local imports |
+| ARCH002 | Python | Exact nontrivial function-body duplicates across files |
+| MAINT001 | Python | At least 12 explicit branch constructs in a function |
+| REL001 | Python | Broad exception handler containing only pass |
+| REL002 | PHP, JavaScript, TypeScript, Java | Empty catch body |
+| REL003 | Rust | Method named unwrap or expect |
+| SEC001 | Python | Explicit shell=True on recognized subprocess calls |
+| SEC002 | Python | Recognized pickle deserialization calls |
+| SEC003 | PHP | Direct named shell execution calls |
 
-```sh
-ai-code-auditor src --baseline review-baseline.json --format packet > review-prompt.txt
-```
+All checks are syntactic. A detected call may be safe, intentionally sequential or protected by an invariant. Do not equate receiver names with actual database adapters or interpret a branch count as cyclomatic complexity. Duplicate bodies ignore docstrings and layout, not renamed variables; only functions with at least eight statements and 60 AST nodes, without nested definitions, are considered. Python architecture analysis does not yet resolve non-Python module graphs.
 
-Inspect the text locally and decide whether to paste it into your assistant. The packet contains fixed questions, rule IDs, counts and candidate remedies. It excludes source, paths, line numbers, identifiers and repository-supplied prose. Keep the regular report local to match advice back to the code. Decide separately whether to share a minimal example if the reviewer needs more context.
+## CI, reports and coding agents
 
-The CLI never contacts a model, uploads files, imports the target application or starts subprocesses. The static checks are useful on their own. The review packet cannot establish behavior without more context.
+[GitHub integration](docs/ci.md) · [Reviewer protocol](docs/reviewers.md) · [Architecture and limits](docs/architecture.md)
 
-### Review individual findings in the checkout
+JSON and SARIF 2.1.0 are suitable for local review and CI artifacts. Ordinary reports include relative paths, lines, identifiers and hashes; keep them private if necessary. The `packet` format uses only fixed advice and rule counts, while `local-review` supplies finding references and locations for a coding agent with approved checkout access. Provide up to eight separate `--validate-review answers.json` options to compare verdicts and severities. Agreement never changes the gate.
 
-For a coding assistant with approved access to your working tree, generate a **local review**. This opt-in format includes relative paths, line numbers and scope names. It omits source excerpts. Check your assistant's data handling settings before giving it repository access.
-
-```sh
-ai-code-auditor src --baseline review-baseline.json --format local-review > task.json
-```
-
-Give the assistant `task.json` and point it at the same `src` directory. Each finding has a unique reference and a verification plan. For example, the database check asks the reviewer to trace the adapter and the caller, then propose a query-count test with 1 and 40 items. The task labels repository metadata as untrusted and asks for a read-only review.
-
-Save the returned JSON as `answers.json`. The expected object has a `reviews` array with one entry per new occurrence. Each entry needs `ref`, `verdict`, `severity`, `evidence`, `test` and `action`. Use `confirmed` with low, medium or high severity, `benign` with none, or `needs-context` with unknown.
-
-```sh
-ai-code-auditor src --baseline review-baseline.json --validate-review answers.json
-```
-
-Missing, duplicate and unknown references, invalid field combinations and malformed responses exit **2**. A valid response still exits **1** while findings remain, even if the reviewer classifies every one as benign. Validation checks the response structure and current references. A human still needs to verify the evidence and rerun the review after context changes.
-
-## Boundaries
-
-- **Async calls** cover direct aliases for `time.sleep`, selected `urllib.request` calls and common `requests` functions. Local rebinding suppresses ambiguous aliases. Wrappers, dynamic dispatch, conditional imports and custom decorators need manual review.
-- **Database loops** flag `.execute()` on conventional receiver names such as `cursor`, `conn` and `session` inside explicit loops. A loop may already be batched, or execute against an in-memory object. Verify with query counts. Comprehensions are outside this rule.
-- **Import cycles** use unconditional top-level imports between discovered modules. The graph walk reports representative cycles, without expanding every possible path. Deferred imports and implicit package initialization can change runtime behavior.
-- **Ignored exceptions** cover bare, `Exception` and `BaseException` handlers containing only `pass`. Narrow handlers and intentional fallback logic need human judgment.
-- **Input** is UTF-8 Python source up to 2 MiB per file. Use an interpreter that supports the target syntax. The scanner skips symlinks, hidden files and directories, caches, `venv`, `build`, `dist`, `node_modules` and `vendor`. Parse failures stop the review. A clean exit covers only the checks above.
-
-## Inspect a completed review
-
-[The checkout review](examples/checkout-review.json) shows how a reviewer can distinguish a real delay from an import cycle that currently initializes correctly. It also marks the database timing question as unresolved until the caller supplies the driver. To validate the sample with the same Python 3.12 version used to generate the references, run the following command.
+## Verify
 
 ```sh
-python3 -m ai_code_auditor examples/checkout --validate-review examples/checkout-review.json
+python -m unittest discover -v
+python -m ai_code_auditor ai_code_auditor --format json
 ```
 
-The review covers four findings. The command still returns 1 because a review does not silently change the baseline.
+The test workflow includes Python compatibility, real grammar fixtures on Windows/Linux, a reusable Action contract test, and read-only pilots against pinned Migration Guard, SQL Time Machine and SlotProof revisions. Signals from real projects need individual review. No repository is changed by a pilot.
 
-## Verify locally
-
-```sh
-python3 -m unittest discover -v
-python3 -m ai_code_auditor ai_code_auditor
-```
-
-The tests exercise alias shadowing, import order, scope boundaries, malformed input, baseline multiplicity and a packet that stays identical when repository names and literals change.
+The v0.2 line does not yet include a dependency vulnerability database, full type/dataflow analysis, automated fixes, non-Python cross-module resolution, or automatic calls to Codex/Claude/Gemini. No license change.

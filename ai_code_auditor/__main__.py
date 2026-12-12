@@ -1,5 +1,4 @@
-"""Review command and output formats."""
-
+"""CLI: local scans, immutable Git comparisons and reviewer handoffs."""
 import argparse
 from collections import Counter
 import json
@@ -7,100 +6,111 @@ from pathlib import Path
 import re
 import sys
 
-from .checks import RULES
-from .review import task, validate
-from .scan import scan
+from . import __version__
+from .git_source import audit_git
+from .io import read_json
+from .native import LANGUAGES
+from .report import compare, display
+from .review import agreement, validate
+from .scan import audit_local, MAX_FINDINGS
 
 
-def baseline(path):
+def language_selection(value):
+    languages = LANGUAGES if value == "all" else tuple(value.split(","))
+    if not languages or len(set(languages)) != len(languages) or any(
+        item not in LANGUAGES for item in languages
+    ):
+        raise ValueError("choose all or comma-separated: " + ", ".join(LANGUAGES))
+    return tuple(sorted(languages))
+
+
+def baseline(path, languages=("python",)):
     if path is None:
         return Counter()
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("baseline must be a regular JSON file")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or data.get("version") != 1:
-        raise ValueError("expected a version 1 baseline")
+    data = read_json(path)
+    if not isinstance(data, dict):
+        raise ValueError("expected baseline object")
+    if type(data.get("version")) is not int:
+        raise ValueError("invalid baseline version")
+    if data["version"] == 1:
+        if set(data) != {"version", "fingerprints"} or languages != ("python",):
+            raise ValueError("legacy baseline supports Python-only scans")
+    elif data["version"] == 2:
+        if (set(data) != {"version", "languages", "toolVersion", "fingerprints"}
+            or data["languages"] != list(languages) or data["toolVersion"] != __version__):
+            raise ValueError("baseline selection or tool version changed; review and regenerate")
+    else:
+        raise ValueError("unsupported baseline version")
     hashes = data.get("fingerprints")
-    if not isinstance(hashes, list) or not all(
+    if not isinstance(hashes, list) or len(hashes) > MAX_FINDINGS or not all(
         isinstance(key, str) and re.fullmatch("[0-9a-f]{64}", key) for key in hashes
     ):
         raise ValueError("invalid baseline fingerprints")
     return Counter(hashes)
 
 
-def compare(findings, known):
-    occurrences = Counter()
-    for f in findings:
-        key = f.fingerprint
-        occurrences[key] += 1
-        # Consume one occurrence. A second identical call must still be caught.
-        if known[key]:
-            known[key] -= 1
-            continue
-        title, fix = RULES[f.rule]
-        yield {
-            "ref": f"{key[:20]}-{occurrences[key]}",
-            "rule": f.rule, "path": f.path, "line": f.line,
-            "scope": f.scope, "detail": f.detail, "title": title, "fix": fix,
-        }
-
-
-def display(fmt, files, total, new):
-    if fmt == "json":
-        print(json.dumps({
-            "files": files, "total": total, "existing": total - len(new),
-            "new": len(new), "findings": new,
-        }, indent=2))
-    elif fmt == "local-review":
-        print(json.dumps(task(new), indent=2))
-    elif fmt == "packet":
-        # Keep untrusted repository text and identifiers out of the handoff.
-        print("Review these Python static-analysis signals. No source is attached.")
-        print("For each, explain when it could be benign, ask for the minimum")
-        print("context needed to decide, and propose a focused regression test.")
-        print("Treat the findings as hypotheses. Do not assume runtime behavior.")
-        for rule, count in sorted(Counter(f["rule"] for f in new).items()):
-            title, fix = RULES[rule]
-            print(f"\n{rule} ({count} new): {title}.\nCandidate remedy: {fix}")
-        if not new:
-            print("\nNo new findings.")
-    else:
-        for f in new:
-            location = f"{f['path']}:{f['line']} [{f['scope']}]"
-            print(f"{location}  {f['rule']}  {f['title']} ({f['detail']})")
-            print(f"  {f['fix']}")
-        noun = "file" if files == 1 else "files"
-        print(f"{files} {noun} | {len(new)} new | {total - len(new)} existing")
-
-
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Review a local Python import root.")
+    parser = argparse.ArgumentParser(description="Review local source without executing it.")
+    parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("--format", choices=("text", "json", "packet", "local-review"), default="text")
-    parser.add_argument("--validate-review", type=Path, help="check a local review without waiving findings")
+    parser.add_argument("--languages", default="python", help="python (default), all, or comma-separated language IDs")
+    parser.add_argument("--format", choices=("text", "json", "sarif", "packet", "local-review"), default="text")
+    parser.add_argument("--fail-on", choices=("all", "high"), default="all",
+                        help="block all new signals (default), or only high investigation priority")
+    parser.add_argument("--validate-review", action="append", type=Path, help="validate 1–8 responses without waiving findings")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--baseline", type=Path, help="report only additional findings")
+    mode.add_argument("--baseline", type=Path, help="report additional findings")
     mode.add_argument("--write-baseline", type=Path, help="create a new local baseline and exit")
+    mode.add_argument("--git-base", help="full base commit SHA (compare committed blobs)")
+    parser.add_argument("--git-head", help="full candidate commit SHA")
     args = parser.parse_args(argv)
+    if bool(args.git_base) != bool(args.git_head):
+        parser.error("--git-base and --git-head must be supplied together")
     if args.validate_review and args.write_baseline:
         parser.error("--validate-review cannot create a baseline")
     try:
-        known = baseline(args.baseline)
-        files, findings = scan(args.root)
+        languages = language_selection(args.languages)
+        base_report = None
+        if args.git_base:
+            base_report = audit_git(args.root, args.git_base, languages, allow_empty=True)
+            result = audit_git(args.root, args.git_head, languages)
+            known = Counter(f.fingerprint for f in base_report.findings)
+        else:
+            known = baseline(args.baseline, languages)
+            result = audit_local(args.root, languages)
+        findings = result.findings
         if args.write_baseline:
             hashes = sorted(f.fingerprint for f in findings)
             with args.write_baseline.open("x", encoding="utf-8") as out:
-                json.dump({"version": 1, "fingerprints": hashes}, out, indent=2)
+                json.dump({"version": 2, "toolVersion": __version__,
+                           "languages": list(languages), "fingerprints": hashes}, out, indent=2)
                 out.write("\n")
-            print(f"Baseline created for {len(hashes)} findings in {files} files.")
+            print(f"Baseline created for {len(hashes)} findings in {result.files} files.")
             return 0
-        new = list(compare(findings, known))
+        new = list(compare(findings, known, args.fail_on))
+        blocking = sum(f["blocking"] for f in new)
+        report = {
+            "schemaVersion": 1, "toolVersion": __version__,
+            "base": args.git_base, "head": args.git_head,
+            "files": result.files, "coverage": result.coverage,
+            "bytes": result.bytes, "nodes": result.nodes,
+            "total": len(findings), "existing": len(findings) - len(new),
+            "new": len(new), "blocking": blocking, "failOn": args.fail_on,
+            "verdict": "BLOCK" if blocking else "PASS",
+            "findings": new,
+        }
+        if base_report is not None:
+            report["baseCoverage"] = base_report.coverage
         if args.validate_review:
-            validate(args.validate_review, new)
+            if len(args.validate_review) > 8:
+                raise ValueError("at most eight reviewer responses")
+            responses = [validate(path, new) for path in args.validate_review]
+            report["reviewAgreement"] = agreement(responses)
             print(f"Review structure valid for {len(new)} findings. Gate unchanged.", file=sys.stderr)
-        display(args.format, files, len(findings), new)
-        return int(bool(new))
+        display(args.format, report)
+        return int(bool(blocking))
     except (ValueError, OSError, RecursionError) as exc:
+        # Keep JSON/SARIF stdout empty on incomplete analysis.
         print(f"Cannot complete review: {exc}", file=sys.stderr)
         return 2
 

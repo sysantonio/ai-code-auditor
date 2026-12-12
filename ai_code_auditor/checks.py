@@ -28,7 +28,23 @@ RULES = {
         "Catch the expected exception only, make the fallback explicit and "
         "test that unexpected failures still propagate.",
     ),
+    "ARCH002": ("Duplicate nontrivial Python function body",
+                "Review whether the repeated implementation shares a contract. Extract shared code only if behavior and ownership are equivalent."),
+    "MAINT001": ("Python function with many branching constructs",
+                 "Review responsibilities and branch coverage. Split only along meaningful contracts, not to satisfy a metric."),
+    "SEC001": ("Explicit shell execution in subprocess", "Review command construction and input provenance. Prefer argument arrays with shell disabled where possible."),
+    "SEC002": ("Potentially unsafe Python deserialization", "Only deserialize pickle from trusted, integrity-protected sources. Prefer validated data formats for external input."),
+    "SEC003": ("Explicit PHP shell execution", "Review argument handling and authorization. Prefer a constrained API to shell execution."),
+    "REL002": ("Empty exception handler", "Make the intended fallback explicit and test failure propagation; an empty handler may be intentional."),
+    "REL003": ("Rust unwrap or expect call", "Review whether the error is impossible by construction; propagate errors at recoverable boundaries."),
+    "PERF003": ("Await inside a loop", "Measure latency and consider bounded concurrency or batching only if ordering and side effects permit it."),
+    "PERF004": ("Possible PHP database call per iteration", "Verify receiver type and query count. Prefer a set-based query or bounded batch if equivalent."),
+    "PERF005": ("Go defer inside a loop", "Deferred calls run when the function returns, not after each iteration. Check accumulated resource lifetime."),
+    "PERF006": ("Java database-like execution inside a loop", "Verify receiver type and query count before considering batch execution."),
 }
+
+# Risk priority is an investigation priority, not a confirmed vulnerability.
+PRIORITY = {rule: ('high' if rule.startswith('SEC') else 'medium') for rule in RULES}
 
 BLOCKING = {
     "time.sleep", "urllib.request.urlopen", "urllib.request.urlretrieve",
@@ -97,6 +113,13 @@ class Bindings(ast.NodeVisitor):
     def visit_Lambda(self, node):
         pass
 
+    def visit_ListComp(self, node):
+        # A comprehension target is local to the comprehension.
+        if node.generators:
+            self.visit(node.generators[0].iter)
+
+    visit_SetComp = visit_DictComp = visit_GeneratorExp = visit_ListComp
+
 
 def dotted(node):
     if isinstance(node, ast.Name):
@@ -110,6 +133,7 @@ class Checks(ast.NodeVisitor):
     def __init__(self, path, tree):
         self.path = path
         self.findings = []
+        self.duplicate_candidates = []
         self.scope = []
         self.aliases = Bindings({}, tree.body).aliases
         self.in_async = False
@@ -117,9 +141,14 @@ class Checks(ast.NodeVisitor):
         self.visit(tree)
 
     def report(self, rule, node, detail):
+        if len(self.findings) >= 1000:
+            raise ValueError("file exceeds 1,000 findings")
+        anchor = ast.dump(node, include_attributes=False)
+        if len(anchor.encode("utf-8")) > 256 * 1024:
+            raise ValueError("Python finding anchor exceeds 256 KiB")
         self.findings.append(Finding(
             rule, self.path, node.lineno, ".".join(self.scope) or "<module>",
-            detail, ast.dump(node, include_attributes=False),
+            detail, anchor,
         ))
 
     def visit_FunctionDef(self, node):
@@ -130,12 +159,47 @@ class Checks(ast.NodeVisitor):
         # Methods do not inherit class-local bindings.
         if not isinstance(node, ast.ClassDef):
             self.aliases = Bindings(self.aliases, node.body, node.args).aliases
+            self.maintainability(node)
         for stmt in node.body:
             self.visit(stmt)
         self.scope.pop()
         self.aliases, self.in_async, self.in_loop = saved
 
     visit_AsyncFunctionDef = visit_ClassDef = visit_FunctionDef
+
+    def maintainability(self, node):
+        # Count explicit branch constructs without traversing nested functions.
+        body = node.body
+        if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+            body = body[1:]
+        stack = list(body)
+        branches = statements = nodes = 0
+        nested = False
+        while stack:
+            child = stack.pop()
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                nested = True
+                continue
+            nodes += 1
+            statements += isinstance(child, ast.stmt)
+            branches += isinstance(child, (ast.If, ast.For, ast.AsyncFor, ast.While,
+                                           ast.IfExp, ast.ExceptHandler, ast.match_case))
+            stack.extend(ast.iter_child_nodes(child))
+        if branches >= 12:
+            # Hash the complete function to distinguish changed logic without exposing it.
+            fingerprint = sha256(ast.dump(node, include_attributes=False).encode()).hexdigest()
+            self.findings.append(Finding(
+                "MAINT001", self.path, node.lineno, ".".join(self.scope),
+                f"{branches} explicit branch constructs", fingerprint,
+            ))
+        # Exact body duplicates only; exclude trivial wrappers and nested definitions.
+        if not nested and statements >= 8 and nodes >= 60:
+            normalized = ast.dump(ast.Module(body=body, type_ignores=[]), include_attributes=False)
+            key = sha256(normalized.encode()).hexdigest()
+            self.duplicate_candidates.append((key, Finding(
+                "ARCH002", self.path, node.lineno, ".".join(self.scope),
+                "matching nontrivial function body", key,
+            )))
 
     def visit_Lambda(self, node):
         # A deferred call is not necessarily invoked by its enclosing function.
@@ -161,12 +225,40 @@ class Checks(ast.NodeVisitor):
         name = dotted(node.func)
         root, sep, tail = name.partition(".")
         resolved = (self.aliases.get(root) or "") + sep + tail
+        if resolved in {"subprocess.run", "subprocess.Popen", "subprocess.call",
+                        "subprocess.check_call", "subprocess.check_output"} and any(
+            kw.arg == "shell" and isinstance(kw.value, ast.Constant)
+            and kw.value.value is True for kw in node.keywords
+        ):
+            self.report("SEC001", node, resolved)
+        if resolved in {"pickle.load", "pickle.loads", "_pickle.load", "_pickle.loads"}:
+            self.report("SEC002", node, resolved)
         if self.in_async and resolved in BLOCKING:
             self.report("PERF001", node, resolved)
         receiver, _, method = name.rpartition(".")
         if self.in_loop and method == "execute" and receiver.split(".")[-1] in DB_NAMES:
             self.report("PERF002", node, name)
         self.generic_visit(node)
+
+    def visit_ListComp(self, node):
+        saved, aliases = self.in_loop, self.aliases
+        self.aliases = aliases.copy()
+        for generator in node.generators:
+            self.visit(generator.iter)
+            for name in ast.walk(generator.target):
+                if isinstance(name, ast.Name):
+                    self.aliases[name.id] = None
+            self.in_loop = True
+            for condition in generator.ifs:
+                self.visit(condition)
+        if isinstance(node, ast.DictComp):
+            self.visit(node.key)
+            self.visit(node.value)
+        else:
+            self.visit(node.elt)
+        self.in_loop, self.aliases = saved, aliases
+
+    visit_SetComp = visit_DictComp = visit_ListComp
 
     def visit_ExceptHandler(self, node):
         caught = dotted(node.type)

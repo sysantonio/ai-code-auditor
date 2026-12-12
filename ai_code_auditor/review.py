@@ -1,6 +1,6 @@
 """Opt-in handoff to a reviewer who can inspect the same local checkout."""
 
-import json
+from .io import read_json
 
 
 PLANS = {
@@ -24,6 +24,17 @@ PLANS = {
         "to its consumers. Identify the expected exception contract. Design "
         "separate tests for an expected miss and an unexpected failure."
     ),
+    "ARCH002": "Compare the repeated bodies, callers and ownership. Verify tests for divergent edge cases before extracting a shared implementation.",
+    "MAINT001": "Trace the function's responsibilities and branch coverage. Propose characterization tests before separating independently changing behavior.",
+    "SEC001": "Trace command construction and trust boundaries; test literal arguments and rejection of unexpected input.",
+    "SEC002": "Trace serialized bytes to their origin; verify trust and integrity requirements and test rejection of untrusted data.",
+    "SEC003": "Trace command arguments and permissions; verify that unexpected input cannot alter the intended command.",
+    "REL002": "Inspect the caught type, cleanup and caller expectations. Test an expected exception and an unexpected one.",
+    "REL003": "Trace the receiver type and invariant. Exercise the error or None path without assuming that every unwrap is reachable.",
+    "PERF003": "Measure workload at two input sizes; check ordering, cancellation, limits and failure semantics before concurrency.",
+    "PERF004": "Trace receiver and iterable, compare actual query counts at two batch sizes, and test rollback and ordering.",
+    "PERF005": "Trace resource creation and release; test resource counts for a long loop and early return.",
+    "PERF006": "Inspect the receiver and transaction; compare executed queries at two batch sizes and verify failures and rollback.",
 }
 SEVERITIES = {
     "confirmed": ["low", "medium", "high"],
@@ -65,16 +76,11 @@ def task(findings):
 
 def validate(path, findings):
     """Validate structure and coverage only. Never execute or print answer text."""
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("review must be a regular JSON file")
-    with path.open("rb") as stream:
-        raw = stream.read(2 * 1024 * 1024 + 1)
-    if len(raw) > 2 * 1024 * 1024:
-        raise ValueError("review exceeds 2 MiB")
-    data = json.loads(raw.decode("utf-8-sig"))
+    data = read_json(path)
     if not isinstance(data, dict) or set(data) != {"reviews"} or not isinstance(data["reviews"], list):
         raise ValueError('expected {"reviews": [...]}')
     pending = {f["ref"] for f in findings}
+    decisions = {}
     for index, row in enumerate(data["reviews"], 1):
         if not isinstance(row, dict) or set(row) != set(FIELDS) or not all(
             isinstance(value, str) and value.strip() for value in row.values()
@@ -83,7 +89,18 @@ def validate(path, findings):
         if row["ref"] not in pending:
             raise ValueError(f"review {index}: unknown or repeated ref")
         pending.remove(row["ref"])
+        decisions[row["ref"]] = (row["verdict"], row["severity"])
         if row["severity"] not in SEVERITIES.get(row["verdict"], []):
             raise ValueError(f"review {index}: invalid verdict or severity")
     if pending:
         raise ValueError(f"missing reviews for {len(pending)} current findings")
+
+    return decisions
+
+
+def agreement(responses):
+    """Agreement is structural only; the findings and gate never change."""
+    refs = sorted(responses[0]) if responses else []
+    disagreements = [ref for ref in refs if len({r[ref] for r in responses}) > 1]
+    return {"responses": len(responses), "agreements": len(refs) - len(disagreements),
+            "disagreements": disagreements}
