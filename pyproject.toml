@@ -26,6 +26,7 @@ ai-code-auditor = "ai_code_auditor.__main__:main"
 aca-evidence = "ai_code_auditor.evidence:main"
 aca-mcp = "ai_code_auditor.mcp:main"
 aca-verify = "ai_code_auditor.verify:main"
+aca-workspace = "ai_code_auditor.workspace:main"
 
 [tool.setuptools]
 packages = ["ai_code_auditor"]
