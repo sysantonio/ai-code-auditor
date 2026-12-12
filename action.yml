@@ -1,0 +1,43 @@
+name: AI Code Auditor
+description: Detect new static review signals from exact committed source without executing target code
+inputs:
+  base:
+    description: Full base commit SHA
+    required: true
+  head:
+    description: Full candidate commit SHA
+    required: true
+  root:
+    description: Relative source root
+    default: '.'
+  languages:
+    description: Language IDs, comma separated, or all
+    default: 'all'
+  fail-on:
+    description: all or high investigation priority
+    default: 'all'
+outputs:
+  report-dir:
+    description: Local JSON and SARIF report directory
+    value: ${{ steps.audit.outputs.report-dir }}
+  verdict:
+    description: PASS or BLOCK; missing for incomplete runs
+    value: ${{ steps.audit.outputs.verdict }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: '3.12'
+    - name: Install pinned binary parser wheels
+      shell: bash
+      run: python -I -m pip install --only-binary=:all: --disable-pip-version-check -r "$GITHUB_ACTION_PATH/requirements-multilang.txt"
+    - id: audit
+      shell: bash
+      env:
+        ACA_BASE: ${{ inputs.base }}
+        ACA_HEAD: ${{ inputs.head }}
+        ACA_ROOT: ${{ inputs.root }}
+        ACA_LANGUAGES: ${{ inputs.languages }}
+        ACA_FAIL_ON: ${{ inputs.fail-on }}
+      run: python -I "$GITHUB_ACTION_PATH/ci/run.py"
