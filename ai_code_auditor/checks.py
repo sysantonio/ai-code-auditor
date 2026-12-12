@@ -66,9 +66,12 @@ class Finding:
     scope: str
     detail: str
     anchor: str
+    cached_fingerprint: str | None = None
 
     @property
     def fingerprint(self) -> str:
+        if self.cached_fingerprint is not None:
+            return self.cached_fingerprint
         key = [self.rule, self.path, self.scope, self.anchor]
         return sha256(json.dumps(key, separators=(",", ":")).encode()).hexdigest()
 
@@ -138,6 +141,7 @@ class Checks(ast.NodeVisitor):
         self.path = path
         self.findings = []
         self.duplicate_candidates = []
+        self.metrics = {"functions": 0, "branches": 0, "maxBranches": 0}
         self.scope = []
         self.aliases = Bindings({}, tree.body).aliases
         self.in_async = False
@@ -189,6 +193,9 @@ class Checks(ast.NodeVisitor):
             branches += isinstance(child, (ast.If, ast.For, ast.AsyncFor, ast.While,
                                            ast.IfExp, ast.ExceptHandler, ast.match_case))
             stack.extend(ast.iter_child_nodes(child))
+        self.metrics["functions"] += 1
+        self.metrics["branches"] += branches
+        self.metrics["maxBranches"] = max(self.metrics["maxBranches"], branches)
         if branches >= 12:
             # Hash the complete function to distinguish changed logic without exposing it.
             fingerprint = sha256(ast.dump(node, include_attributes=False).encode()).hexdigest()
