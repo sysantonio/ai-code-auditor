@@ -180,3 +180,96 @@ jobs:
           path: workspace-demo/
           if-no-files-found: error
           retention-days: 14
+
+  analyzer-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Verify actual Ruff JSON on synthetic Python
+        run: |
+          python -m pip install --only-binary=:all: ruff==0.11.13
+          printf 'import os\n' > "$RUNNER_TEMP/ruff-fixture.py"
+          status=0
+          ruff check --isolated --select F401 --output-format json "$RUNNER_TEMP/ruff-fixture.py" > "$RUNNER_TEMP/ruff.json" || status=$?
+          test "$status" -eq 1
+          status=0
+          python -m ai_code_auditor.evidence --ruff "$RUNNER_TEMP/ruff.json" > "$RUNNER_TEMP/ruff-projected.json" || status=$?
+          test "$status" -eq 1
+          jq -e '.signals==1 and .providers[0].signals[0].rule=="F401"' "$RUNNER_TEMP/ruff-projected.json"
+      - name: Verify actual ESLint JSON on synthetic JavaScript
+        run: |
+          work="$RUNNER_TEMP/eslint-fixture"
+          mkdir "$work"
+          cd "$work"
+          npm install --ignore-scripts --no-audit --no-fund --save-exact eslint@9.39.1
+          printf 'export default [{rules: {"no-unused-vars":"error"}}];\n' > eslint.config.mjs
+          printf 'const unused = 1;\n' > sample.js
+          status=0
+          ./node_modules/.bin/eslint --format json sample.js > "$RUNNER_TEMP/eslint.json" || status=$?
+          test "$status" -eq 1
+          cd "$GITHUB_WORKSPACE"
+          status=0
+          python -m ai_code_auditor.evidence --eslint "$RUNNER_TEMP/eslint.json" > "$RUNNER_TEMP/eslint-projected.json" || status=$?
+          test "$status" -eq 1
+          jq -e '.signals==1 and .providers[0].signals[0].rule=="no-unused-vars"' "$RUNNER_TEMP/eslint-projected.json"
+      - name: Verify actual Clippy JSON lines on a dependency-free fixture
+        run: |
+          work="$RUNNER_TEMP/clippy-fixture"
+          mkdir -p "$work/src"
+          printf '[package]\nname="aca_fixture"\nversion="0.1.0"\nedition="2021"\n' > "$work/Cargo.toml"
+          printf 'pub fn value() -> i32 { return 1; }\n' > "$work/src/lib.rs"
+          cargo clippy --offline --manifest-path "$work/Cargo.toml" --message-format=json -- -W clippy::needless_return > "$RUNNER_TEMP/clippy.jsonl"
+          status=0
+          python -m ai_code_auditor.evidence --clippy "$RUNNER_TEMP/clippy.jsonl" > "$RUNNER_TEMP/clippy-projected.json" || status=$?
+          test "$status" -eq 1
+          jq -e 'any(.providers[0].signals[]; .rule=="clippy::needless_return")' "$RUNNER_TEMP/clippy-projected.json"
+
+  php-analyzer-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify PHPStan with exact PHAR and synthetic type error
+        run: |
+          curl -fLsS --retry 2 https://github.com/phpstan/phpstan/releases/download/2.4.0/phpstan.phar -o "$RUNNER_TEMP/phpstan.phar"
+          echo "1c11abdb3f030d51decea6c533be6d1f7145c672a06bb1213e466857c2a57b76  $RUNNER_TEMP/phpstan.phar" | sha256sum -c -
+          status=0
+          php "$RUNNER_TEMP/phpstan.phar" analyse --no-progress --level=6 --error-format=json examples/external/sample.php > "$RUNNER_TEMP/phpstan.json" || status=$?
+          test "$status" -eq 1
+          status=0
+          python -m ai_code_auditor.evidence --phpstan "$RUNNER_TEMP/phpstan.json" > "$RUNNER_TEMP/phpstan-projected.json" || status=$?
+          test "$status" -eq 1
+          jq -e 'any(.providers[0].signals[]; .rule=="return.type")' "$RUNNER_TEMP/phpstan-projected.json"
+      - name: Verify Psalm with exact PHAR and synthetic type error
+        run: |
+          curl -fLsS --retry 2 https://github.com/vimeo/psalm/releases/download/7.37.0/psalm.phar -o "$RUNNER_TEMP/psalm.phar"
+          echo "f3a1a1cf02a95917a43e2b4f0b1297555ff79e10ad028a38e4e48e2e87b05db2  $RUNNER_TEMP/psalm.phar" | sha256sum -c -
+          work="$RUNNER_TEMP/psalm-fixture"
+          mkdir -p "$work/src"
+          cp examples/external/sample.php "$work/src/sample.php"
+          cd "$work"
+          printf '{"name":"aca/fixture","description":"Synthetic analysis fixture","autoload":{"classmap":["src/"]}}\n' > composer.json
+          composer dump-autoload --no-plugins --no-scripts --no-interaction
+          printf '<?xml version="1.0"?><psalm errorLevel="1" xmlns="https://getpsalm.org/schema/config"><projectFiles><directory name="src"/></projectFiles></psalm>\n' > psalm.xml
+          status=0
+          php "$RUNNER_TEMP/psalm.phar" --no-cache --threads=1 --output-format=json > "$RUNNER_TEMP/psalm.json" || status=$?
+          test "$status" -eq 2
+          cd "$GITHUB_WORKSPACE"
+          status=0
+          python -m ai_code_auditor.evidence --psalm "$RUNNER_TEMP/psalm.json" > "$RUNNER_TEMP/psalm-projected.json" || status=$?
+          test "$status" -eq 1
+          jq -e '.signals>0 and any(.providers[0].signals[]; .rule=="InvalidReturnType" or .rule=="InvalidReturnStatement")' "$RUNNER_TEMP/psalm-projected.json"

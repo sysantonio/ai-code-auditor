@@ -136,11 +136,17 @@ def clippy(raw):
             errors |= level in ("error", "failure-note")
             code = msg.get("code")
             code = mapping(code).get("code") if code is not None else "unclassified"
+            located = False
             for span in array(msg.get("spans")):
                 span = mapping(span)
                 if span.get("is_primary") is True:
                     signals.append(signal(code, level.upper(), span.get("file_name"), span.get("line_start")))
+                    located = True
                     need(len(signals) <= MAX)
+            if not located:
+                need(isinstance(code, str) and CODE.fullmatch(code))
+                signals.append({"rule": code, "severity": level.upper(), "fileRef": None, "line": None})
+                need(len(signals) <= MAX)
         else:
             need(reason in ("compiler-artifact", "build-script-executed"), "unsupported Cargo record")
     return signals, complete is not True or errors, None
