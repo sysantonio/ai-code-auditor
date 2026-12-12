@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "boundaries": [
+    {
+      "id": "domain-no-infrastructure",
+      "language": "php",
+      "from": "Domain",
+      "deny": "App\\Infrastructure"
+    },
+    {
+      "id": "domain-no-storage",
+      "language": "python",
+      "from": "domain",
+      "deny": "infrastructure"
+    }
+  ]
+}

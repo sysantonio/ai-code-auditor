@@ -46,7 +46,7 @@ jobs:
           python-version: '3.12'
       - run: |
           python -m pip install --only-binary=:all: -r requirements-multilang.txt
-      - run: python -m unittest tests.test_multilang tests.test_v02 -v
+      - run: python -m unittest tests.test_multilang tests.test_v02 tests.test_context -v
       - name: Verify the seven-language example and machine-readable coverage
         run: |
           status=0
