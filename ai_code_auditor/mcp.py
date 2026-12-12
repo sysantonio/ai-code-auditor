@@ -28,7 +28,7 @@ def strict(raw):
         return obj
     def invalid(_):
         raise ValueError("invalid number")
-    return json.loads(raw, object_pairs_hook=pairs, parse_constant=invalid)
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=pairs, parse_constant=invalid)
 
 
 class Session:
@@ -56,7 +56,10 @@ class Session:
             raise ValueError("use an approved project label")
         if args["project"] not in self.roots:
             raise ValueError("unknown project")
-        result = audit_local(self.roots[args["project"]], self.languages)
+        root = self.roots[args["project"]]
+        if root.resolve(strict=True) != root or root.is_symlink():
+            raise ValueError("approved project root changed")
+        result = audit_local(root, self.languages)
         findings = list(compare(result.findings, Counter()))
         out = {"project": args["project"], "coverage": result.coverage, "files": result.files,
                "verdict": "BLOCK" if findings else "PASS", "total": len(findings),

@@ -8,7 +8,7 @@ import sys
 
 from . import __version__
 from .architecture import policy
-from .git_source import audit_git
+from .git_source import audit_git, read_architecture_policy
 from .io import read_json
 from .native import LANGUAGES
 from .report import compare, display
@@ -58,7 +58,9 @@ def main(argv=None):
     parser.add_argument("--format", choices=("text", "json", "sarif", "packet", "local-review"), default="text")
     parser.add_argument("--fail-on", choices=("all", "high"), default="all",
                         help="block all new signals (default), or only high investigation priority")
-    parser.add_argument("--architecture", type=Path, help="trusted operator-owned layer policy (local file)")
+    architecture = parser.add_mutually_exclusive_group()
+    architecture.add_argument("--architecture", type=Path, help="trusted operator-owned layer policy (local file)")
+    architecture.add_argument("--architecture-base", help="repository-relative architecture policy from exact trusted base commit")
     parser.add_argument("--validate-review", action="append", type=Path, help="validate 1–8 responses without waiving findings")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--baseline", type=Path, help="report additional findings")
@@ -72,7 +74,13 @@ def main(argv=None):
         parser.error("--validate-review cannot create a baseline")
     try:
         languages = language_selection(args.languages)
-        boundaries = policy(read_json(args.architecture, 64 * 1024)) if args.architecture else ()
+        if args.architecture_base and not args.git_base:
+            raise ValueError("--architecture-base requires both Git revisions")
+        boundaries = (read_architecture_policy(args.root, args.git_base, args.architecture_base)
+                      if args.architecture_base else policy(read_json(args.architecture, 64 * 1024))
+                      if args.architecture else ())
+        if any(row["language"] not in languages for row in boundaries):
+            raise ValueError("architecture policy requires its selected languages")
         if boundaries and (args.baseline or args.write_baseline):
             raise ValueError("use exact Git comparison or a full scan with architecture policies")
         base_report = None

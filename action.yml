@@ -13,6 +13,9 @@ inputs:
   languages:
     description: Language IDs, comma separated, or all
     default: 'all'
+  architecture:
+    description: Optional repository-relative architecture policy from trusted base commit
+    default: ''
   fail-on:
     description: all or high investigation priority
     default: 'all'
@@ -41,4 +44,5 @@ runs:
         ACA_ROOT: ${{ inputs.root }}
         ACA_LANGUAGES: ${{ inputs.languages }}
         ACA_FAIL_ON: ${{ inputs.fail-on }}
+        ACA_ARCHITECTURE: ${{ inputs.architecture }}
       run: python -I "$GITHUB_ACTION_PATH/ci/run.py"

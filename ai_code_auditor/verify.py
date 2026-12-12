@@ -20,20 +20,47 @@ def junit(raw):
     root = ET.fromstring(text)
     if root.tag not in ("testsuite", "testsuites"):
         raise ValueError("JUnit testsuite(s) required")
-    cases = list(root.iter("testcase"))
-    if not cases or len(cases) > 20_000:
+    # Compute counters once per node; reject malformed hierarchy and deep XML.
+    stack = [(root, None, 0, False)]
+    counters = {}
+    visited = 0
+    while stack:
+        node, parent, depth, closing = stack.pop()
+        if closing:
+            totals = [0, 0, 0, 0]  # tests, failures, errors, skipped
+            if node.tag == "testcase":
+                state = [sum(c.tag == tag for c in node) for tag in ("failure", "error", "skipped")]
+                if sum(state) > 1:
+                    raise ValueError("conflicting testcase outcome")
+                totals = [1, *state]
+            else:
+                for child in node:
+                    t = counters.pop(child)
+                    totals = [a + b for a, b in zip(totals, t)]
+                if node.tag in ("testsuite", "testsuites"):
+                    for key, count in zip(("tests", "failures", "errors", "skipped"), totals):
+                        value = node.get(key)
+                        if value is not None and (not value.isascii() or not value.isdigit() or len(value) > 8 or int(value) != count):
+                            raise ValueError("JUnit suite count disagrees with testcase records")
+            # Consume children of a testcase too (bounded metadata).
+            if node.tag == "testcase":
+                for child in node:
+                    counters.pop(child)
+            counters[node] = totals
+        else:
+            visited += 1
+            if depth > 64 or visited > 100_000:
+                raise ValueError("JUnit structure exceeds limits")
+            if node.tag == "testcase" and (parent is None or parent.tag != "testsuite"):
+                raise ValueError("testcase outside testsuite")
+            if node.tag in ("testsuite", "testsuites") and parent is not None and parent.tag not in ("testsuite", "testsuites"):
+                raise ValueError("invalid JUnit suite hierarchy")
+            stack.append((node, parent, depth, True))
+            stack.extend((child, node, depth + 1, False) for child in reversed(list(node)))
+    tests, failures, errors, skipped = counters[root]
+    if not 1 <= tests <= 20_000:
         raise ValueError("JUnit must contain 1–20,000 testcase records")
-    failures = sum(c.find("failure") is not None or c.find("error") is not None for c in cases)
-    skipped = sum(c.find("skipped") is not None for c in cases)
-    for suite in root.iter("testsuite"):
-        nested = list(suite.iter("testcase"))
-        expected = {"tests": len(nested), "failures": sum(c.find("failure") is not None for c in nested),
-                    "errors": sum(c.find("error") is not None for c in nested),
-                    "skipped": sum(c.find("skipped") is not None for c in nested)}
-        for key, count in expected.items():
-            if key in suite.attrib and (not suite.attrib[key].isdigit() or int(suite.attrib[key]) != count):
-                raise ValueError("JUnit suite count disagrees with testcase records")
-    return {"tests": len(cases), "failed": failures, "skipped": skipped}
+    return {"tests": tests, "failed": failures + errors, "skipped": skipped}
 
 
 def main(argv=None):

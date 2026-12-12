@@ -11,7 +11,7 @@ import re
 import sys
 import tomllib
 
-from .io import read_json, decode_json
+from .io import decode_json
 from .scan import read_regular
 
 LIMIT = 8 * 1024 * 1024
@@ -91,7 +91,8 @@ def inventory(path):
 
 def osv(report, expected):
     require(isinstance(report, dict) and isinstance(report.get("results"), list)
-            and not report.get("errors"), "invalid or incomplete OSV report")
+            and isinstance(report.get("errors", []), list) and not report.get("errors"),
+            "invalid or incomplete OSV report")
     sources = report["results"]
     require(len(sources) == 1, "provide one OSV lockfile report with all packages")
     source = sources[0]
@@ -140,6 +141,7 @@ def semgrep(report):
     require(isinstance(skipped, list), "invalid Semgrep skipped coverage")
     rows = report["results"]
     require(len(rows) <= MAX_SIGNALS, "too many Semgrep signals")
+    scanned_set = set(scanned)
     signals = []
     for row in rows:
         require(isinstance(row, dict) and isinstance(row.get("extra"), dict)
@@ -150,8 +152,11 @@ def semgrep(report):
                 "unknown Semgrep severity")
         line = row["start"].get("line")
         require(type(line) is int and line > 0, "invalid Semgrep location")
+        path = row.get("path")
+        require(isinstance(path, str) and path in scanned_set, "Semgrep result outside reported scan coverage")
         # No source paths, messages, metavariables or scanner-supplied fixes are copied.
-        signals.append({"rule": check, "severity": level, "line": line})
+        signals.append({"rule": check, "severity": level, "line": line,
+                        "fileRef": sha256(path.encode("utf-8")).hexdigest()})
     incomplete = bool(report["errors"] or skipped or not scanned)
     return {"provider": "semgrep", "scannedFiles": len(set(scanned)), "errors": len(report["errors"]),
             "reportedSkipped": len(skipped), "status": "INCOMPLETE" if incomplete else
@@ -171,13 +176,15 @@ def main(argv=None):
         if args.lock:
             expected = inventory(args.lock)
             if args.osv:
-                providers.append(osv(read_json(args.osv, LIMIT), expected))
+                raw = read_regular(args.osv, LIMIT)
+                providers.append(dict(osv(decode_json(raw), expected), reportSha256=sha256(raw).hexdigest()))
             else:
                 providers.append({"provider": "inventory", "lockfile": expected["lockfile"],
                                   "lockSha256": expected["sha256"], "expectedPackages": len(expected["packages"]),
                                   "status": "INCOMPLETE", "signals": []})
         if args.semgrep:
-            providers.append(semgrep(read_json(args.semgrep, LIMIT)))
+            raw = read_regular(args.semgrep, LIMIT)
+            providers.append(dict(semgrep(decode_json(raw)), reportSha256=sha256(raw).hexdigest()))
         signals = sum(len(p["signals"]) for p in providers)
         incomplete = any(p["status"] == "INCOMPLETE" for p in providers)
         verdict = "INCOMPLETE" if incomplete else "BLOCK" if signals else "REVIEW"
