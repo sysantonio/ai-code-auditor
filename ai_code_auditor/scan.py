@@ -128,7 +128,7 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
     if not selected or any(language not in LANGUAGES for language in selected):
         raise ValueError("unknown or empty language selection")
     coverage = dict.fromkeys(selected, 0)
-    modules, pending, findings, parsers = {}, {}, [], {}
+    modules, pending, findings, parsers, duplicate_groups = {}, {}, [], {}, {}
     prefix = [root_name] if package_root else []
     count = total_bytes = total_nodes = 0
     seen = set()
@@ -157,7 +157,10 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
                 nodes = sum(1 for _ in ast.walk(tree))
                 if nodes > MAX_NODES:
                     raise ValueError("syntax tree exceeds 100,000 nodes")
-                found = Checks(name, tree).findings
+                checked = Checks(name, tree)
+                found = checked.findings
+                for key, finding in checked.duplicate_candidates:
+                    duplicate_groups.setdefault(key, []).append(finding)
                 pending[module] = list(imports(tree, package))
             else:
                 extension = rel.suffix.lower()
@@ -176,6 +179,11 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
             raise ValueError(f"{name}: {exc}") from exc
     if not count and not allow_empty:
         raise ValueError("no selected source files found under the import root")
+    for group in duplicate_groups.values():
+        if len({f.path for f in group}) >= 2:
+            if len(findings) + len(group) > MAX_FINDINGS:
+                raise ValueError("scan exceeds 20,000 findings")
+            findings.extend(group)
     edges = {module: {} for module in modules}
     for source, candidates in pending.items():
         for full, fallback, line in candidates:

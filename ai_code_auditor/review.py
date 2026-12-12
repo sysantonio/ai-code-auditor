@@ -24,6 +24,8 @@ PLANS = {
         "to its consumers. Identify the expected exception contract. Design "
         "separate tests for an expected miss and an unexpected failure."
     ),
+    "ARCH002": "Compare the repeated bodies, callers and ownership. Verify tests for divergent edge cases before extracting a shared implementation.",
+    "MAINT001": "Trace the function's responsibilities and branch coverage. Propose characterization tests before separating independently changing behavior.",
     "SEC001": "Trace command construction and trust boundaries; test literal arguments and rejection of unexpected input.",
     "SEC002": "Trace serialized bytes to their origin; verify trust and integrity requirements and test rejection of untrusted data.",
     "SEC003": "Trace command arguments and permissions; verify that unexpected input cannot alter the intended command.",

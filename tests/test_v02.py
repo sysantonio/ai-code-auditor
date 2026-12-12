@@ -125,3 +125,15 @@ async def run(items):
         path = self.write("large.py", "a" * 100)
         with self.assertRaisesRegex(ValueError, "size limit"):
             read_regular(path, 10)
+
+    def test_exact_duplicates_and_branching_are_review_signals(self):
+        body = "\n".join(f"    x = x + {i}" for i in range(10))
+        self.write("one.py", "def first(x):\n" + body + "\n    return x\n")
+        self.write("two.py", "def second(x):\n    \"different docs\"\n" + body + "\n    return x\n")
+        branches = "\n".join(f"    if x == {i}:\n        return {i}" for i in range(12))
+        self.write("many.py", "def choose(x):\n" + branches + "\n")
+        self.write("small1.py", "def a():\n    return 1\n")
+        self.write("small2.py", "def b():\n    return 1\n")
+        result = audit_local(self.root)
+        self.assertEqual([(f.path, f.rule) for f in result.findings],
+                         [("many.py", "MAINT001"), ("one.py", "ARCH002"), ("two.py", "ARCH002")])
