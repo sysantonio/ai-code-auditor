@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sys
 
+from . import __version__
 from .checks import RULES, PRIORITY
 from .exceptions import HASH, digest
 from .git_source import audit_git
@@ -24,7 +25,7 @@ def create_plan(root,commit,languages,limit=20):
     counts=Counter(f.fingerprint for f in report.findings)
     unique=[f for f in report.findings if counts[f.fingerprint]==1]
     selected=sorted(unique,key=lambda f:(PRIORITY[f.rule]!="high",f.rule,f.path,f.line))[:limit]
-    return {"schemaVersion":1,"kind":"aca-correction-plan","revision":commit,"languages":list(languages),
+    return {"schemaVersion":1,"kind":"aca-correction-plan","toolVersion":__version__,"revision":commit,"languages":list(languages),
             "totalSignals":len(report.findings),"ambiguousOccurrences":sum(n for n in counts.values() if n>1),
             "selected":len(selected),"proposals":[{"fingerprint":f.fingerprint,"rule":f.rule,
               "priority":PRIORITY[f.rule],"title":RULES[f.rule][0],"location":{"path":f.path,"line":f.line},
@@ -37,7 +38,7 @@ def create_plan(root,commit,languages,limit=20):
 
 def validate_plan(plan,base,languages,before):
     need(isinstance(plan,dict) and plan.get("schemaVersion")==1 and plan.get("kind")=="aca-correction-plan"
-         and plan.get("revision")==base and plan.get("languages")==list(languages)
+         and plan.get("toolVersion")==__version__ and plan.get("revision")==base and plan.get("languages")==list(languages)
          and isinstance(plan.get("proposals"),list) and 1<=len(plan["proposals"])<=100,"plan does not match baseline revision/languages")
     targets=set()
     for p in plan["proposals"]:
@@ -61,8 +62,8 @@ def brain_task(plan,project):
 
 def main(argv=None):
     cli=argparse.ArgumentParser(description="Prepare revision-bound correction proposals (read-only)")
-    cli.add_argument("root",type=Path)
-    cli.add_argument("--commit",required=True)
+    cli.add_argument("root",type=Path,nargs="?")
+    cli.add_argument("--commit")
     cli.add_argument("--languages",default="python")
     cli.add_argument("--limit",type=int,default=20)
     cli.add_argument("--brain-demo",action="store_true",help="export synthetic-only demo task, not send it")
@@ -72,6 +73,7 @@ def main(argv=None):
             # Do not read the user's project for a synthetic handoff.
             payload=brain_task({"proposals":[{"rule":"PERF001"},{"rule":"SEC001"}]},"synthetic-demo")
         else:
+            need(args.root is not None and args.commit is not None,"source root and exact commit required")
             payload=create_plan(args.root,args.commit,language_selection(args.languages),args.limit)
         print(json.dumps(payload,indent=2))
         return 0

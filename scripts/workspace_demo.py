@@ -50,6 +50,8 @@ def demo(output):
             assert "Observed signal history" in report and "No external evidence supplied" in report
             assert "service.py" not in report
             (output/"client-report.html").write_text(report,encoding="utf-8")
+            from ai_code_auditor.pdf_report import render_pdf
+            (output/"client-report.pdf").write_bytes(render_pdf(store,"demo-orders"))
             summary={"synthetic":True,"projects":len(store.projects()),"audits":len(rows),
                      "history":[{"total":r["total"],"new":r["new"],"verdict":r["verdict"]} for r in rows]}
             (output/"summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")

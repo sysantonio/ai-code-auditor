@@ -47,37 +47,49 @@ sys.path.insert(0, "/source")
 with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
     suite = unittest.defaultTestLoader.discover("/source", pattern="test*.py")
     class Result(unittest.TestResult):
-        def startTest(self, test):
-            super().startTest(test)
-            self.rows.append([None])
         def __init__(self):
             super().__init__()
             self.rows = []
+            self.current = None
+            self.unattributed = False
+        def startTest(self, test):
+            super().startTest(test)
+            self.rows.append([None])
+            self.current = test
+        def stopTest(self, test):
+            self.current = None
+            super().stopTest(test)
+        def mark(self, test, state):
+            if self.current is not test:
+                self.unattributed = True
+                return
+            # A failing subtest must never be downgraded by a later skip.
+            priority = {None: 0, "skipped": 1, "failure": 2, "error": 3}
+            if priority[state] > priority[self.rows[-1][0]]:
+                self.rows[-1][0] = state
         def addFailure(self, test, err):
             super().addFailure(test, err)
-            self.rows[-1][0] = "failure"
+            self.mark(test,"failure")
         def addError(self, test, err):
             super().addError(test, err)
-            if self.rows:
-                self.rows[-1][0] = "error"
+            self.mark(test,"error")
         def addSkip(self, test, reason):
             super().addSkip(test, reason)
-            if self.rows:
-                self.rows[-1][0] = "skipped"
+            self.mark(test,"skipped")
         def addSubTest(self, test, subtest, err):
             super().addSubTest(test, subtest, err)
             if err:
-                self.rows[-1][0] = "failure"
+                self.mark(test,"failure")
         def addExpectedFailure(self, test, err):
             super().addExpectedFailure(test, err)
-            self.rows[-1][0] = "skipped"
+            self.mark(test,"skipped")
         def addUnexpectedSuccess(self, test):
             super().addUnexpectedSuccess(test)
-            self.rows[-1][0] = "failure"
+            self.mark(test,"failure")
     result = Result()
     suite.run(result)
 rows = result.rows
-if not rows or len(rows) != result.testsRun or not result.wasSuccessful() and not any(r[0] in ("failure","error") for r in rows):
+if result.unattributed or not rows or len(rows) != result.testsRun or not result.wasSuccessful() and not any(r[0] in ("failure","error") for r in rows):
     sys.exit(2)
 root = ET.Element("testsuite", tests=str(len(rows)))
 for i, row in enumerate(rows):

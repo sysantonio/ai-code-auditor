@@ -278,6 +278,7 @@ def main(argv=None):
     export = sub.add_parser("export")
     export.add_argument("--project", required=True)
     export.add_argument("--output", type=Path, required=True)
+    export.add_argument("--format",choices=("html","pdf"),default="html")
     args = cli.parse_args(argv)
     store = None
     try:
@@ -290,11 +291,15 @@ def main(argv=None):
         elif args.command == "list":
             result = store.history(args.project) if args.project else store.projects()
         elif args.command == "export":
-            from .workspace_web import render
-            text = render(store, args.project, standalone=True)
+            if args.format=="pdf":
+                from .pdf_report import render_pdf
+                content=render_pdf(store,args.project)
+            else:
+                from .workspace_web import render
+                content=render(store,args.project,standalone=True).encode("utf-8")
             fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                stream.write(text)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(content)
             result = {"exported": True}
         else:
             from .workspace_web import serve_local
