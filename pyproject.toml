@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-code-auditor"
-version = "0.3.0"
+version = "0.4.0"
 description = "Local static review and evidence-based regression checks."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -26,6 +26,7 @@ ai-code-auditor = "ai_code_auditor.__main__:main"
 aca-evidence = "ai_code_auditor.evidence:main"
 aca-mcp = "ai_code_auditor.mcp:main"
 aca-verify = "ai_code_auditor.verify:main"
+aca-workspace = "ai_code_auditor.workspace:main"
 
 [tool.setuptools]
 packages = ["ai_code_auditor"]

@@ -56,9 +56,11 @@ def sarif(report):
                     "region": {"startLine": f["line"]},
                 }}],
                 "partialFingerprints": {"aca/v1": f["fingerprint"]},
-                "properties": {"priority": f["priority"], "blocking": f["blocking"]},
+                "properties": {"priority": f["priority"], "blocking": f["blocking"],
+                               **({"exception": f["exception"]} if "exception" in f else {})},
             } for f in report["findings"]],
-            "properties": {"coverage": report["coverage"], "blocking": report["blocking"]},
+            "properties": {"coverage": report["coverage"], "blocking": report["blocking"],
+                           "policyBlocking": report.get("policyBlocking", 0), "waived": report.get("waived", 0)},
         }],
     }
 
@@ -89,5 +91,7 @@ def display(fmt, report):
         files = report["files"]
         noun = "file" if files == 1 else "files"
         print(f"{files} {noun} | {report['new']} new | {report['existing']} existing")
-        print(f"{report['blocking']} blocking | " + ", ".join(
+        for exception in report.get("exceptions", []):
+            print(f"Exception {exception['id']}: {exception['state']} (expires {exception['expires']})")
+        print(f"{report['blocking']} blocking | {report.get('policyBlocking', 0)} exception policy blocks | " + ", ".join(
             f"{lang}: {count}" for lang, count in report["coverage"].items()))

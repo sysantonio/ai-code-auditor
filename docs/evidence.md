@@ -64,3 +64,7 @@ with removed signals and passing tests is REVIEW, not automatic approval. The
 operator attests the test revision; the XML does not cryptographically establish
 test execution or correctness. A removed signal could represent deleted code.
 This does not run tests, create patches, change branches, or grant waivers.
+
+## Additional report adapters (v0.4)
+
+`aca-evidence --phpstan phpstan.json --psalm psalm.json --ruff ruff.json --eslint eslint.json --clippy cargo.jsonl` accepts the supported JSON / Cargo message-format JSON-lines output from separately run tools. Use reviewed configurations, trusted dependencies and isolated execution for each external scanner. PHPStan totals and ESLint counts are checked; fatal ESLint, invalid Ruff syntax, incomplete Clippy build and malformed data fail incomplete. Other provider formats do not reliably identify full source coverage, and zero reported findings is REVIEW, never a proof of safety. No scanner-supplied message, raw path or fix is stored in the normalized report. Keep actual reports for investigation. The workspace imports counts separately from internal findings.

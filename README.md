@@ -66,6 +66,7 @@ By default all new signals block. `--fail-on high` blocks only new security-rela
 | PERF007 | PHP | Laravel framework API query candidates in foreach bodies |
 | PERF008 | PHP | Typed Doctrine query candidates in foreach bodies |
 | ARCH003 | Python, PHP | Explicit configured dependency boundary |
+| PERF009 | PHP | Possible lazy local Eloquent relationship in a foreach |
 
 All checks are syntactic. A detected call may be safe, intentionally sequential or protected by an invariant. Do not equate receiver names with actual database adapters or interpret a branch count as cyclomatic complexity. Duplicate bodies ignore docstrings and layout, not renamed variables; only functions with at least eight statements and 60 AST nodes, without nested definitions, are considered. Python architecture analysis does not yet resolve non-Python module graphs.
 
@@ -101,3 +102,7 @@ See [external evidence and fix review](docs/evidence.md),
 No full type/dataflow analysis, dependency advisory database bundled with the
 tool, automatic patching, multi-language cross-module graph, dashboard, or
 automatic calls to Codex/Claude/Gemini. No license change.
+
+## v0.4 · Private audit workspace
+
+The [local workspace](docs/workspace.md) records complete rule totals per project and commit, distinguishes new/old signals and exceptions, and exports a standalone HTML client report. [Expiring exceptions](docs/exceptions.md) are exact-fingerprint approvals read from the trusted base in CI; expired or ambiguous matches block even for existing debt. Named reviewer responses (`--reviewer LABEL=FILE`) expose structural disagreements without changing the gate. Five additional analyzer-report adapters accept PHPStan, Psalm, Ruff, ESLint and Clippy evidence. They never run target code or establish scanner provenance. PERF009 links supported local Eloquent model relationship declarations to direct or immediately assigned collection queries, checking explicit literal/default eager loads. It is a narrow static signal, not full framework or dataflow analysis. See the architecture and evidence guides. No server deployment or license change.

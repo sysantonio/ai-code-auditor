@@ -12,6 +12,7 @@ import sys
 import tomllib
 
 from .io import decode_json
+from .analyzers import PROVIDERS, import_report
 from .scan import read_regular
 
 LIMIT = 8 * 1024 * 1024
@@ -168,9 +169,11 @@ def main(argv=None):
     cli.add_argument("--lock", type=Path)
     cli.add_argument("--osv", type=Path)
     cli.add_argument("--semgrep", type=Path)
+    for provider in PROVIDERS:
+        cli.add_argument("--" + provider, type=Path)
     args = cli.parse_args(argv)
     try:
-        require(args.lock or args.semgrep, "supply a lockfile or Semgrep report")
+        require(args.lock or args.semgrep or any(getattr(args, p) for p in PROVIDERS), "supply a lockfile or analyzer report")
         require(not args.osv or args.lock, "OSV report requires its matching lockfile")
         providers = []
         if args.lock:
@@ -185,6 +188,10 @@ def main(argv=None):
         if args.semgrep:
             raw = read_regular(args.semgrep, LIMIT)
             providers.append(dict(semgrep(decode_json(raw)), reportSha256=sha256(raw).hexdigest()))
+        for provider in PROVIDERS:
+            path = getattr(args, provider)
+            if path:
+                providers.append(import_report(provider, read_regular(path, LIMIT)))
         signals = sum(len(p["signals"]) for p in providers)
         incomplete = any(p["status"] == "INCOMPLETE" for p in providers)
         verdict = "INCOMPLETE" if incomplete else "BLOCK" if signals else "REVIEW"

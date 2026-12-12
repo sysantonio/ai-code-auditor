@@ -73,7 +73,7 @@ def anchor(raw, node):
     return digest.hexdigest()
 
 
-def inspect(raw, path, language, extension, parser, boundaries=()):
+def inspect(raw, path, language, extension, parser, boundaries=(), eloquent=None):
     # Reject invalid UTF-8 before the native parser; never decode with replacement.
     raw.decode("utf-8")
     tree = parser.parse(raw)
@@ -144,6 +144,8 @@ def inspect(raw, path, language, extension, parser, boundaries=()):
             stack.append((child, child_loop, scope))
     if language == "php":
         findings.extend(framework_findings(raw, tree.root_node, path, anchor))
+        if eloquent is not None:
+            eloquent.add(raw, tree.root_node, path, anchor)
         if boundaries:
             from .architecture import match_boundaries, php_imports
             findings.extend(match_boundaries(path, language, list(php_imports(raw, tree.root_node)), boundaries))

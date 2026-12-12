@@ -34,6 +34,8 @@ def execute():
             "--format", "json"]
     if os.environ.get("ACA_ARCHITECTURE"):
         args += ["--architecture-base", os.environ["ACA_ARCHITECTURE"]]
+    if os.environ.get("ACA_EXCEPTIONS"):
+        args += ["--exceptions-base", os.environ["ACA_EXCEPTIONS"]]
     # Do not log repository-controlled identifiers into Actions command streams.
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as out, \
          tempfile.TemporaryFile(mode="w+", encoding="utf-8") as err:
@@ -56,7 +58,8 @@ def execute():
     summary = (
         "## AI Code Auditor\n\n"
         f"{report['verdict']} · {report['files']} files · {report['new']} new signals · "
-        f"{report['blocking']} blocking\n\n"
+        f"{report['blocking']} blocking · {report['policyBlocking']} exception policy blocks · "
+        f"{report['waived']} waived\n\n"
         + "\n".join(f"- {k}: {v} files" for k, v in report["coverage"].items())
         + "\n\nSignals require investigation; this is not a security certification.\n"
     )

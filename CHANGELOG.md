@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- Private SQLite project workspace with immutable audit history, authenticated loopback dashboard and standalone HTML export.
+- Total-by-rule inventory, comparable trend settings and explicit new/existing debt counts.
+- Exact-fingerprint, owner-justified expiring exceptions from trusted Git base; expired and ambiguous matches block.
+- Named reviewer disagreement matrix (no verified identity or AI waiver authority).
+- PHPStan, Psalm, Ruff, ESLint and Clippy local report adapters.
+- Cross-file Eloquent relationship candidates with literal eager-load controls.
+- Real analyzer fixture contracts, workspace demo and regression tests.
+
 ## 0.3.0 candidate
 
 - Add conservative Laravel and Doctrine foreach query signals and configurable Python/PHP architecture boundaries.
