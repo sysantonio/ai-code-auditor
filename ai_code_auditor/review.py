@@ -24,6 +24,15 @@ PLANS = {
         "to its consumers. Identify the expected exception contract. Design "
         "separate tests for an expected miss and an unexpected failure."
     ),
+    "SEC001": "Trace command construction and trust boundaries; test literal arguments and rejection of unexpected input.",
+    "SEC002": "Trace serialized bytes to their origin; verify trust and integrity requirements and test rejection of untrusted data.",
+    "SEC003": "Trace command arguments and permissions; verify that unexpected input cannot alter the intended command.",
+    "REL002": "Inspect the caught type, cleanup and caller expectations. Test an expected exception and an unexpected one.",
+    "REL003": "Trace the receiver type and invariant. Exercise the error or None path without assuming that every unwrap is reachable.",
+    "PERF003": "Measure workload at two input sizes; check ordering, cancellation, limits and failure semantics before concurrency.",
+    "PERF004": "Trace receiver and iterable, compare actual query counts at two batch sizes, and test rollback and ordering.",
+    "PERF005": "Trace resource creation and release; test resource counts for a long loop and early return.",
+    "PERF006": "Inspect the receiver and transaction; compare executed queries at two batch sizes and verify failures and rollback.",
 }
 SEVERITIES = {
     "confirmed": ["low", "medium", "high"],

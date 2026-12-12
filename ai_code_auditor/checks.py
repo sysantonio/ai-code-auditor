@@ -28,7 +28,19 @@ RULES = {
         "Catch the expected exception only, make the fallback explicit and "
         "test that unexpected failures still propagate.",
     ),
+    "SEC001": ("Explicit shell execution in subprocess", "Review command construction and input provenance. Prefer argument arrays with shell disabled where possible."),
+    "SEC002": ("Potentially unsafe Python deserialization", "Only deserialize pickle from trusted, integrity-protected sources. Prefer validated data formats for external input."),
+    "SEC003": ("Explicit PHP shell execution", "Review argument handling and authorization. Prefer a constrained API to shell execution."),
+    "REL002": ("Empty exception handler", "Make the intended fallback explicit and test failure propagation; an empty handler may be intentional."),
+    "REL003": ("Rust unwrap or expect call", "Review whether the error is impossible by construction; propagate errors at recoverable boundaries."),
+    "PERF003": ("Await inside a loop", "Measure latency and consider bounded concurrency or batching only if ordering and side effects permit it."),
+    "PERF004": ("Possible PHP database call per iteration", "Verify receiver type and query count. Prefer a set-based query or bounded batch if equivalent."),
+    "PERF005": ("Go defer inside a loop", "Deferred calls run when the function returns, not after each iteration. Check accumulated resource lifetime."),
+    "PERF006": ("Java database-like execution inside a loop", "Verify receiver type and query count before considering batch execution."),
 }
+
+# Risk priority is an investigation priority, not a confirmed vulnerability.
+PRIORITY = {rule: ('high' if rule.startswith('SEC') else 'medium') for rule in RULES}
 
 BLOCKING = {
     "time.sleep", "urllib.request.urlopen", "urllib.request.urlretrieve",
@@ -161,12 +173,36 @@ class Checks(ast.NodeVisitor):
         name = dotted(node.func)
         root, sep, tail = name.partition(".")
         resolved = (self.aliases.get(root) or "") + sep + tail
+        if resolved in {"subprocess.run", "subprocess.Popen", "subprocess.call",
+                        "subprocess.check_call", "subprocess.check_output"} and any(
+            kw.arg == "shell" and isinstance(kw.value, ast.Constant)
+            and kw.value.value is True for kw in node.keywords
+        ):
+            self.report("SEC001", node, resolved)
+        if resolved in {"pickle.load", "pickle.loads", "_pickle.load", "_pickle.loads"}:
+            self.report("SEC002", node, resolved)
         if self.in_async and resolved in BLOCKING:
             self.report("PERF001", node, resolved)
         receiver, _, method = name.rpartition(".")
         if self.in_loop and method == "execute" and receiver.split(".")[-1] in DB_NAMES:
             self.report("PERF002", node, name)
         self.generic_visit(node)
+
+    def visit_ListComp(self, node):
+        saved = self.in_loop
+        for generator in node.generators:
+            self.visit(generator.iter)
+            self.in_loop = True
+            for condition in generator.ifs:
+                self.visit(condition)
+        if isinstance(node, ast.DictComp):
+            self.visit(node.key)
+            self.visit(node.value)
+        else:
+            self.visit(node.elt)
+        self.in_loop = saved
+
+    visit_SetComp = visit_DictComp = visit_ListComp
 
     def visit_ExceptHandler(self, node):
         caught = dotted(node.type)
