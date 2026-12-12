@@ -61,6 +61,13 @@ def render(store, selected=None, standalone=False, before=2**63-1):
                 ' existing · '+esc(latest["waived"])+' waived · '+esc(latest["policyBlocking"])+' policy blocks</p>')
             body.append(table(["Language","Scanned files"], latest["coverage"].items()))
             body.append('</section>')
+            metrics=latest.get("metrics",{}).get("python",{})
+            if metrics:
+                body.append('<section class="panel"><h2>Python maintainability indicators</h2><p>Explicit AST branch counts and local import graph; not a universal quality score.</p>'+
+                            table(["Indicator","Value"],[(label,metrics[key]) for key,label in [
+                                ("functions","Functions"),("branches","Explicit branching constructs"),("maxBranches","Maximum per function"),
+                                ("modules","Local modules"),("localEdges","Resolved import edges"),("representativeCycles","Representative cycles"),
+                                ("maxFanOut","Maximum local fan-out"),("duplicateGroups","Exact duplicate groups")]])+'</section>')
             # Same project (scope immutable), version, mode, language selection and policy only.
             comparable = [r for r in rows if r["toolVersion"] == latest["toolVersion"]
                 and r["scanMode"] == latest["scanMode"] and r["policyDigest"] == latest["policyDigest"]

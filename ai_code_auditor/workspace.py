@@ -115,7 +115,13 @@ def project(report, commit):
              and a["agreements"] + len(a["disagreements"]) == new, "invalid review agreement")
         reviewers = {"responses": a["responses"], "agreements": a["agreements"],
                      "disagreements": len(a["disagreements"])}
+    metrics = report.get("metrics", {})
+    allowed_metrics = {"functions", "branches", "maxBranches", "modules", "localEdges", "representativeCycles", "maxFanOut", "duplicateGroups"}
+    need(isinstance(metrics, dict) and set(metrics) == {"python"} and
+         isinstance(metrics["python"], dict) and set(metrics["python"]) == allowed_metrics
+         and all(integer(v, 2_000_000) for v in metrics["python"].values()), "invalid maintainability metrics")
     return {"toolVersion": __version__, "commit": commit, "base": report.get("base"),
+            "metrics": metrics,
             "scanMode": mode, "revisionEvidence": "committed" if mode == "git" else "operator-attested",
             "policyDigest": report["policyDigest"], "failOn": fail_on, "coverage": coverage,
             "files": files, "total": total, "new": new, "existing": existing,

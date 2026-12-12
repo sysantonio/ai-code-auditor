@@ -1,16 +1,14 @@
 """Revision-bound, read-only correction proposals. No generated patch execution."""
 import argparse
 from collections import Counter
-from hashlib import sha256
 import json
 from pathlib import Path
 import sys
 
 from .checks import RULES, PRIORITY
 from .exceptions import HASH, digest
-from .git_source import audit_git, SHA
+from .git_source import audit_git
 from .io import read_json
-from .native import LANGUAGES
 from .review import PLANS
 from .__main__ import language_selection
 

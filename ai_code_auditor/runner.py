@@ -19,7 +19,7 @@ from .analyzers import import_report
 from .evidence import semgrep
 from .git_source import committed_sources, SHA
 from .io import decode_json
-from .native import LANGUAGES
+from .verify import junit
 
 IMAGE = re.compile(r"sha256:[a-f0-9]{64}\Z")
 LIMIT = 8 * 1024 * 1024
@@ -35,12 +35,65 @@ SEMGREP_RULES = b"""rules:
       except Exception:
         pass
 """
+# Tests are executed only after explicit operator approval, using this fixed
+# harness on a reviewed Python snapshot. This is not a trusted attestation.
+TEST_HARNESS = b"""
+import contextlib
+import os
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+sys.path.insert(0, "/source")
+with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+    suite = unittest.defaultTestLoader.discover("/source", pattern="test*.py")
+    class Result(unittest.TestResult):
+        def startTest(self, test):
+            super().startTest(test)
+            self.rows.append([None])
+        def __init__(self):
+            super().__init__()
+            self.rows = []
+        def addFailure(self, test, err):
+            super().addFailure(test, err)
+            self.rows[-1][0] = "failure"
+        def addError(self, test, err):
+            super().addError(test, err)
+            if self.rows:
+                self.rows[-1][0] = "error"
+        def addSkip(self, test, reason):
+            super().addSkip(test, reason)
+            if self.rows:
+                self.rows[-1][0] = "skipped"
+        def addSubTest(self, test, subtest, err):
+            super().addSubTest(test, subtest, err)
+            if err:
+                self.rows[-1][0] = "failure"
+        def addExpectedFailure(self, test, err):
+            super().addExpectedFailure(test, err)
+            self.rows[-1][0] = "skipped"
+        def addUnexpectedSuccess(self, test):
+            super().addUnexpectedSuccess(test)
+            self.rows[-1][0] = "failure"
+    result = Result()
+    suite.run(result)
+rows = result.rows
+if not rows or len(rows) != result.testsRun or not result.wasSuccessful() and not any(r[0] in ("failure","error") for r in rows):
+    sys.exit(2)
+root = ET.Element("testsuite", tests=str(len(rows)))
+for i, row in enumerate(rows):
+    case = ET.SubElement(root,"testcase",name="case-"+str(i+1))
+    if row[0]:
+        ET.SubElement(case,row[0])
+print(ET.tostring(root, encoding="unicode"))
+sys.exit(0 if result.wasSuccessful() else 1)
+"""
 PROFILES = {
     "ruff": ("/usr/local/bin/ruff", ("check", "--isolated", "--no-cache",
-                                    "--select", "F,E9", "--output-format", "json", "/source"), {"python"}),
+                                    "--select", "F", "--output-format", "json", "/source"), {"python"}),
+    "unittest": ("/usr/local/bin/python", ("-I", "-B", "/policy/tests.py"), {"python"}),
     "semgrep": ("/usr/local/bin/semgrep", ("scan", "--config", "/policy/rules.yml",
                  "--metrics", "off", "--disable-version-check", "--strict", "--json",
-                 "--no-git-ignore", "--jobs", "1", "/source"), set(LANGUAGES)),
+                 "--no-git-ignore", "--jobs", "1", "/source"), {"python"}),
 }
 
 
@@ -85,10 +138,12 @@ def command(profile, image, source, policy, container):
             "--workdir", "/tmp", "--entrypoint", entry, image, *args]
 
 
-def execute(root, ref, profile, image):
+def execute(root, ref, profile, image, reviewed_code=False, junit_output=None):
     require(os.name == "posix", "isolated runner requires Linux/WSL with a trusted Docker daemon")
     require(profile in PROFILES and IMAGE.fullmatch(image), "invalid scanner profile or local image ID")
     require(isinstance(ref, str) and SHA.fullmatch(ref), "use exact commit SHA")
+    require(profile != "unittest" or reviewed_code and junit_output is not None, "explicit reviewed-code approval and JUnit output required")
+    require(profile == "unittest" or junit_output is None and not reviewed_code, "test options require unittest profile")
     inspected = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", image],
                                capture_output=True, timeout=15, check=False)
     require(inspected.returncode == 0 and inspected.stdout.decode().strip() == image,
@@ -99,6 +154,7 @@ def execute(root, ref, profile, image):
         source.mkdir(); policy.mkdir()
         selected, source_digest = stage(root, ref, tuple(sorted(PROFILES[profile][2])), source)
         (policy/"rules.yml").write_bytes(SEMGREP_RULES)
+        (policy/"tests.py").write_bytes(TEST_HARNESS)
         # Bind mounts expose only this disposable staged tree. Non-root scanner
         # can read it, regardless of the operator's umask.
         for path in [source, policy, *source.rglob("*"), *policy.rglob("*")]:
@@ -132,6 +188,18 @@ def execute(root, ref, profile, image):
                             err_size += len(chunk)
                         require(len(output)<=LIMIT and err_size<=LIMIT,"scanner output exceeds bounds")
                 status=proc.wait(timeout=max(0.1,deadline-time.monotonic()))
+            if profile=="unittest":
+                require(status in (0,1), "test harness incomplete")
+                counts=junit(bytes(output))
+                require((status==1)==bool(counts["failed"]), "test status and report disagree")
+                fd=os.open(junit_output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+                with os.fdopen(fd,"wb") as stream:
+                    stream.write(output)
+                verdict="BLOCK" if counts["failed"] else "INCOMPLETE" if counts["skipped"] else "REVIEW"
+                return {"schemaVersion":1,"commit":ref,"profile":profile,"imageId":image,"selectedFiles":selected,
+                        "sourceDigest":source_digest,"execution":"local-docker","network":"none","verdict":verdict,
+                        "testEvidence":counts,"testReportSha256":sha256(output).hexdigest(),
+                        "provenanceVerified":False}
             if profile=="ruff":
                 require(status in (0,1), "Ruff failed or did not complete")
                 report=import_report("ruff",bytes(output))
@@ -159,9 +227,11 @@ def main(argv=None):
     parser.add_argument("--commit",required=True)
     parser.add_argument("--profile",choices=sorted(PROFILES),required=True)
     parser.add_argument("--image-id",required=True,help="locally installed, independently reviewed sha256 image ID")
+    parser.add_argument("--reviewed-code",action="store_true",help="authorize execution of reviewed Python fixture")
+    parser.add_argument("--junit-output",type=Path,help="new local output path for test evidence")
     args=parser.parse_args(argv)
     try:
-        result=execute(args.root,args.commit,args.profile,args.image_id)
+        result=execute(args.root,args.commit,args.profile,args.image_id,args.reviewed_code,args.junit_output)
         print(json.dumps(result,indent=2))
         return {"REVIEW":0,"BLOCK":1,"INCOMPLETE":2}[result["verdict"]]
     except (ValueError,OSError,subprocess.SubprocessError,RecursionError) as exc:
