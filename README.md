@@ -58,6 +58,24 @@ Inspect the text locally and decide whether to paste it into your assistant. The
 
 The CLI never contacts a model, uploads files, imports the target application or starts subprocesses. The static checks are useful on their own. The review packet cannot establish behavior without more context.
 
+### Review individual findings in the checkout
+
+For a coding assistant with approved access to your working tree, generate a **local review**. This opt-in format includes relative paths, line numbers and scope names. It omits source excerpts. Check your assistant's data handling settings before giving it repository access.
+
+```sh
+ai-code-auditor src --baseline review-baseline.json --format local-review > task.json
+```
+
+Give the assistant `task.json` and point it at the same `src` directory. Each finding has a unique reference and a verification plan. For example, the database check asks the reviewer to trace the adapter and the caller, then propose a query-count test with 1 and 40 items. The task labels repository metadata as untrusted and asks for a read-only review.
+
+Save the returned JSON as `answers.json`. The expected object has a `reviews` array with one entry per new occurrence. Each entry needs `ref`, `verdict`, `severity`, `evidence`, `test` and `action`. Use `confirmed` with low, medium or high severity, `benign` with none, or `needs-context` with unknown.
+
+```sh
+ai-code-auditor src --baseline review-baseline.json --validate-review answers.json
+```
+
+Missing, duplicate and unknown references, invalid field combinations and malformed responses exit **2**. A valid response still exits **1** while findings remain, even if the reviewer classifies every one as benign. Validation checks the response structure and current references. A human still needs to verify the evidence and rerun the review after context changes.
+
 ## Boundaries
 
 - **Async calls** cover direct aliases for `time.sleep`, selected `urllib.request` calls and common `requests` functions. Local rebinding suppresses ambiguous aliases. Wrappers, dynamic dispatch, conditional imports and custom decorators need manual review.
@@ -65,6 +83,16 @@ The CLI never contacts a model, uploads files, imports the target application or
 - **Import cycles** use unconditional top-level imports between discovered modules. The graph walk reports representative cycles, without expanding every possible path. Deferred imports and implicit package initialization can change runtime behavior.
 - **Ignored exceptions** cover bare, `Exception` and `BaseException` handlers containing only `pass`. Narrow handlers and intentional fallback logic need human judgment.
 - **Input** is UTF-8 Python source up to 2 MiB per file. Use an interpreter that supports the target syntax. The scanner skips symlinks, hidden files and directories, caches, `venv`, `build`, `dist`, `node_modules` and `vendor`. Parse failures stop the review. A clean exit covers only the checks above.
+
+## Inspect a completed review
+
+[The checkout review](examples/checkout-review.json) shows how a reviewer can distinguish a real delay from an import cycle that currently initializes correctly. It also marks the database timing question as unresolved until the caller supplies the driver. To validate the sample with the same Python 3.12 version used to generate the references, run the following command.
+
+```sh
+python3 -m ai_code_auditor examples/checkout --validate-review examples/checkout-review.json
+```
+
+The review covers four findings. The command still returns 1 because a review does not silently change the baseline.
 
 ## Verify locally
 

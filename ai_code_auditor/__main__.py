@@ -8,6 +8,7 @@ import re
 import sys
 
 from .checks import RULES
+from .review import task, validate
 from .scan import scan
 
 
@@ -28,15 +29,18 @@ def baseline(path):
 
 
 def compare(findings, known):
+    occurrences = Counter()
     for f in findings:
         key = f.fingerprint
+        occurrences[key] += 1
         # Consume one occurrence. A second identical call must still be caught.
         if known[key]:
             known[key] -= 1
             continue
         title, fix = RULES[f.rule]
         yield {
-            "ref": key[:12], "rule": f.rule, "path": f.path, "line": f.line,
+            "ref": f"{key[:20]}-{occurrences[key]}",
+            "rule": f.rule, "path": f.path, "line": f.line,
             "scope": f.scope, "detail": f.detail, "title": title, "fix": fix,
         }
 
@@ -47,6 +51,8 @@ def display(fmt, files, total, new):
             "files": files, "total": total, "existing": total - len(new),
             "new": len(new), "findings": new,
         }, indent=2))
+    elif fmt == "local-review":
+        print(json.dumps(task(new), indent=2))
     elif fmt == "packet":
         # Keep untrusted repository text and identifiers out of the handoff.
         print("Review these Python static-analysis signals. No source is attached.")
@@ -70,11 +76,14 @@ def display(fmt, files, total, new):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Review a local Python import root.")
     parser.add_argument("root", type=Path)
-    parser.add_argument("--format", choices=("text", "json", "packet"), default="text")
+    parser.add_argument("--format", choices=("text", "json", "packet", "local-review"), default="text")
+    parser.add_argument("--validate-review", type=Path, help="check a local review without waiving findings")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--baseline", type=Path, help="report only additional findings")
     mode.add_argument("--write-baseline", type=Path, help="create a new local baseline and exit")
     args = parser.parse_args(argv)
+    if args.validate_review and args.write_baseline:
+        parser.error("--validate-review cannot create a baseline")
     try:
         known = baseline(args.baseline)
         files, findings = scan(args.root)
@@ -86,6 +95,9 @@ def main(argv=None):
             print(f"Baseline created for {len(hashes)} findings in {files} files.")
             return 0
         new = list(compare(findings, known))
+        if args.validate_review:
+            validate(args.validate_review, new)
+            print(f"Review structure valid for {len(new)} findings. Gate unchanged.", file=sys.stderr)
         display(args.format, files, len(findings), new)
         return int(bool(new))
     except (ValueError, OSError, RecursionError) as exc:

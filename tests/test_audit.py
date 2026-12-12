@@ -162,3 +162,54 @@ class ReviewTests(TestCase):
         files, findings = scan(example)
         self.assertEqual(files, 3)
         self.assertEqual([f.rule for f in findings], ["ARCH001", "PERF001", "PERF002", "REL001"])
+
+    def test_local_review_labels_untrusted_locations_and_omits_source(self):
+        self.source("""
+            import requests
+            async def load():
+                # never include these comments
+                requests.get('sensitive literal')
+                requests.get('sensitive literal')
+        """, "untrusted.py")
+        raw = self.review("--format", "local-review", status=1)
+        task = json.loads(raw)
+        self.assertIn("untrusted data", " ".join(task["instructions"]))
+        self.assertNotIn("sensitive literal", raw)
+        self.assertNotIn("never include", raw)
+        first, second = task["findings"]
+        self.assertNotEqual(first["ref"], second["ref"])
+        self.assertEqual(first["location"], {"path": "untrusted.py", "line": 4, "scope": "load"})
+        self.assertIn("heartbeat", first["verify"])
+
+    def test_review_coverage_cannot_waive_the_gate(self):
+        self.source("import time\nasync def job():\n    time.sleep(1)\n")
+        baseline = str(self.root / "baseline.json")
+        self.review("--write-baseline", baseline)
+        self.source("import time\nasync def job():\n    time.sleep(1)\n    time.sleep(1)\n")
+        args = ["--baseline", baseline]
+        task = json.loads(self.review(*args, "--format", "local-review", status=1))
+        self.assertEqual(len(task["findings"]), 1)
+        answer = {
+            "ref": task["findings"][0]["ref"], "verdict": "benign", "severity": "none",
+            "evidence": "main.py:4 belongs to a test fixture.",
+            "test": "Run fixture in isolation and verify scheduler behavior.",
+            "action": "Leave the fixture unchanged.",
+        }
+        path = self.source(json.dumps({"reviews": [answer]}), "answers.json")
+        args += ["--validate-review", str(path)]
+        result = json.loads(self.review(*args, "--format", "json", status=1))
+        self.assertEqual(result["new"], 1)
+        self.assertEqual(result["findings"][0]["ref"], answer["ref"])
+        for reviews in [
+            [], [answer, answer], [dict(answer, ref="unknown")], [dict(answer, severity="high")],
+            [dict(answer, verdict="waived")], [dict(answer, evidence=" ")], [{}],
+        ]:
+            path.write_text(json.dumps({"reviews": reviews}), encoding="utf-8")
+            self.review(*args, status=2)
+
+    def test_local_review_plans_are_specific_to_each_check(self):
+        from ai_code_auditor.checks import RULES
+        from ai_code_auditor.review import PLANS
+
+        self.assertEqual(set(PLANS), set(RULES))
+        self.assertEqual(len(set(PLANS.values())), len(RULES))

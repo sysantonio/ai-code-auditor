@@ -1,0 +1,36 @@
+{
+  "reviews": [
+    {
+      "ref": "5631faabc012175c2443-1",
+      "verdict": "benign",
+      "severity": "none",
+      "evidence": "orders.py:3 and pricing.py:1 form a cycle. The read of DEFAULT_COUNTRY happens inside apply_tax at pricing.py:7, after module initialization in this example.",
+      "test": "Import each module first in an isolated interpreter and check that apply_tax(100) returns 121 in both cases.",
+      "action": "Keep the current behavior. Passing the country into apply_tax would also remove the dependency."
+    },
+    {
+      "ref": "761e91feb0f19ced44cd-1",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "evidence": "orders.py:1 binds pause to time.sleep. The async quote function calls it synchronously at orders.py:9, preventing other tasks on the same thread from running for 200 ms.",
+      "test": "Schedule a heartbeat after 20 ms alongside a quote for an empty cart. It should run while the quote is waiting.",
+      "action": "Remove the delay if unnecessary or await asyncio.sleep if it represents intentional pacing."
+    },
+    {
+      "ref": "b76b255e84f95b5118d2-1",
+      "verdict": "needs-context",
+      "severity": "unknown",
+      "evidence": "orders.py:11–13 executes one statement per input element. The cursor is injected and the fixture contains no production adapter or latency data.",
+      "test": "Compare driver query counts for one item and 40 items. Include repeated IDs and verify that duplicates still contribute to the total.",
+      "action": "Identify the cursor implementation and typical basket size before choosing a batch query."
+    },
+    {
+      "ref": "3f8d27b8028173b9ff8a-1",
+      "verdict": "confirmed",
+      "severity": "high",
+      "evidence": "pricing.py:6–10 returns the untaxed amount for any exception, including unexpected application errors. orders.py:14 returns that value directly.",
+      "test": "Force a runtime error in the country lookup and verify it reaches the caller. Test a missing country separately against its intended contract.",
+      "action": "Define a missing-country policy explicitly and propagate unrelated failures."
+    }
+  ]
+}
