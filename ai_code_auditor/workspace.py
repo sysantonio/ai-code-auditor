@@ -90,7 +90,7 @@ def project(report, commit):
         refs.add(f["ref"])
         new_rules[f["rule"]] += 1
         if "exception" in f:
-            need(active.get(f["fingerprint"]) == f["exception"] and f["fingerprint"] not in used_waivers
+            need(f["fingerprint"] in active and active[f["fingerprint"]] == f["exception"] and f["fingerprint"] not in used_waivers
                  and not f["blocking"], "invalid waiver")
             used_waivers.add(f["fingerprint"])
             waived += 1

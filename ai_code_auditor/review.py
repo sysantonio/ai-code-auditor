@@ -37,6 +37,7 @@ PLANS = {
     "PERF006": "Inspect the receiver and transaction; compare executed queries at two batch sizes and verify failures and rollback.",
     "PERF007": "Trace the imported facade or typed builder/model, query execution and loop cardinality; test query counts and result equivalence.",
     "PERF008": "Trace the typed Doctrine repository, manager or builder and verify queries using a profiler and controlled inputs.",
+    "PERF009": "Trace the local model declaration and relationship, collection retrieval and explicit/default eager loading. Compare query counts at two batch sizes, then assert identical results.",
     "ARCH003": "Inspect the explicitly configured boundary, the imported module and dependency injection; test the contract before restructuring.",
 }
 SEVERITIES = {

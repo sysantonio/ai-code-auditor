@@ -129,6 +129,8 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
         raise ValueError("unknown or empty language selection")
     coverage = dict.fromkeys(selected, 0)
     modules, pending, findings, parsers, duplicate_groups = {}, {}, [], {}, {}
+    from .eloquent import EloquentIndex
+    eloquent = EloquentIndex() if "php" in selected else None
     prefix = [root_name] if package_root else []
     count = total_bytes = total_nodes = 0
     seen = set()
@@ -170,7 +172,7 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
                 key = (language, extension == ".tsx")
                 if key not in parsers:
                     parsers[key] = parser_for(language, extension)
-                found, nodes = inspect(raw, name, language, extension, parsers[key], boundaries)
+                found, nodes = inspect(raw, name, language, extension, parsers[key], boundaries, eloquent)
             total_nodes += nodes
             if total_nodes > MAX_TOTAL_NODES or len(findings) + len(found) > MAX_FINDINGS:
                 raise ValueError("scan exceeds 2 million nodes or 20,000 findings")
@@ -182,6 +184,10 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
             raise ValueError(f"{name}: {exc}") from exc
     if not count and not allow_empty:
         raise ValueError("no selected source files found under the import root")
+    if eloquent is not None:
+        findings.extend(eloquent.findings())
+        if len(findings) > MAX_FINDINGS:
+            raise ValueError("scan exceeds 20,000 findings")
     for group in duplicate_groups.values():
         if len({f.path for f in group}) >= 2:
             if len(findings) + len(group) > MAX_FINDINGS:

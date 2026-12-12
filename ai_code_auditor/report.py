@@ -91,5 +91,7 @@ def display(fmt, report):
         files = report["files"]
         noun = "file" if files == 1 else "files"
         print(f"{files} {noun} | {report['new']} new | {report['existing']} existing")
+        for exception in report.get("exceptions", []):
+            print(f"Exception {exception['id']}: {exception['state']} (expires {exception['expires']})")
         print(f"{report['blocking']} blocking | {report.get('policyBlocking', 0)} exception policy blocks | " + ", ".join(
             f"{lang}: {count}" for lang, count in report["coverage"].items()))

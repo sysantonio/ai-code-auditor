@@ -43,6 +43,7 @@ RULES = {
     "PERF006": ("Java database-like execution inside a loop", "Verify receiver type and query count before considering batch execution."),
     "PERF007": ("Laravel database query inside a foreach", "Measure queries at two input sizes. Consider eager loading or a set-based query only if equivalent."),
     "PERF008": ("Doctrine query inside a foreach", "Measure actual DB round trips, including identity-map/cache behavior. Consider prefetching or batching."),
+    "PERF009": ("Possible lazy Eloquent relationship in a foreach", "Measure query counts with multiple models. If equivalent, explicitly eager-load the relationship and assert result equality."),
     "ARCH003": ("Configured layer dependency boundary crossed", "Review the dependency direction and move the contract or implementation to the appropriate layer."),
 }
 
