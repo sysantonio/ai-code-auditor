@@ -1,0 +1,177 @@
+"""Syntactic checks and the data used to identify a finding across revisions."""
+
+import ast
+from dataclasses import dataclass
+from hashlib import sha256
+import json
+
+
+# Only these authored strings and numeric counts appear in a review packet.
+RULES = {
+    "PERF001": (
+        "Blocking call in an async function",
+        "For delays use asyncio.sleep. For synchronous I/O use an async client "
+        "or isolate the call with asyncio.to_thread after checking thread safety.",
+    ),
+    "PERF002": (
+        "Possible database round trip per iteration",
+        "Measure query count at two batch sizes. Consider a set-based query "
+        "or executemany, preserving ordering and transaction boundaries.",
+    ),
+    "ARCH001": (
+        "Local modules form an import cycle",
+        "Move the shared contract to a dependency-free module or inject it "
+        "at the composition root. Test both import orders in isolation.",
+    ),
+    "REL001": (
+        "Broad exception silently discarded",
+        "Catch the expected exception only, make the fallback explicit and "
+        "test that unexpected failures still propagate.",
+    ),
+}
+
+BLOCKING = {
+    "time.sleep", "urllib.request.urlopen", "urllib.request.urlretrieve",
+    "requests.request", "requests.head", "requests.get", "requests.post",
+    "requests.put", "requests.patch", "requests.delete",
+}
+DB_NAMES = {"cursor", "cur", "db", "conn", "connection", "session"}
+
+
+@dataclass(frozen=True)
+class Finding:
+    rule: str
+    path: str
+    line: int
+    scope: str
+    detail: str
+    anchor: str
+
+    @property
+    def fingerprint(self) -> str:
+        key = [self.rule, self.path, self.scope, self.anchor]
+        return sha256(json.dumps(key, separators=(",", ":")).encode()).hexdigest()
+
+
+class Bindings(ast.NodeVisitor):
+    """Keep unambiguous imports, rejecting aliases rebound anywhere in a scope."""
+
+    def __init__(self, inherited, body, args=None):
+        self.aliases = inherited.copy()
+        self.bound = set()
+        if args:
+            for node in ast.walk(args):
+                if isinstance(node, ast.arg):
+                    self.bind(node.arg)
+        for stmt in body:
+            self.visit(stmt)
+
+    def bind(self, name, value=None):
+        self.aliases[name] = None if name in self.bound else value
+        self.bound.add(name)
+
+    def visit_Import(self, node):
+        for item in node.names:
+            root = item.name.split(".")[0]
+            self.bind(item.asname or root, item.name if item.asname else root)
+
+    def visit_ImportFrom(self, node):
+        for item in node.names:
+            absolute = f"{node.module}.{item.name}" if not node.level else None
+            self.bind(item.asname or item.name, absolute)
+
+    def visit_Name(self, node):
+        if isinstance(node.ctx, (ast.Store, ast.Del)):
+            self.bind(node.id)
+
+    def visit_ExceptHandler(self, node):
+        if node.name:
+            self.bind(node.name)
+        self.generic_visit(node)
+
+    def visit_FunctionDef(self, node):
+        self.bind(node.name)
+
+    visit_AsyncFunctionDef = visit_ClassDef = visit_FunctionDef
+
+    def visit_Lambda(self, node):
+        pass
+
+
+def dotted(node):
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return dotted(node.value) + "." + node.attr
+    return ""
+
+
+class Checks(ast.NodeVisitor):
+    def __init__(self, path, tree):
+        self.path = path
+        self.findings = []
+        self.scope = []
+        self.aliases = Bindings({}, tree.body).aliases
+        self.in_async = False
+        self.in_loop = False
+        self.visit(tree)
+
+    def report(self, rule, node, detail):
+        self.findings.append(Finding(
+            rule, self.path, node.lineno, ".".join(self.scope) or "<module>",
+            detail, ast.dump(node, include_attributes=False),
+        ))
+
+    def visit_FunctionDef(self, node):
+        saved = self.aliases, self.in_async, self.in_loop
+        self.scope.append(node.name)
+        self.in_async = isinstance(node, ast.AsyncFunctionDef)
+        self.in_loop = False
+        # Methods do not inherit class-local bindings.
+        if not isinstance(node, ast.ClassDef):
+            self.aliases = Bindings(self.aliases, node.body, node.args).aliases
+        for stmt in node.body:
+            self.visit(stmt)
+        self.scope.pop()
+        self.aliases, self.in_async, self.in_loop = saved
+
+    visit_AsyncFunctionDef = visit_ClassDef = visit_FunctionDef
+
+    def visit_Lambda(self, node):
+        # A deferred call is not necessarily invoked by its enclosing function.
+        pass
+
+    def visit_For(self, node):
+        is_while = isinstance(node, ast.While)
+        if not is_while:
+            self.visit(node.iter)  # Evaluated once.
+        saved = self.in_loop
+        self.in_loop = True
+        if is_while:
+            self.visit(node.test)
+        for stmt in node.body:
+            self.visit(stmt)
+        self.in_loop = saved
+        for stmt in node.orelse:
+            self.visit(stmt)
+
+    visit_AsyncFor = visit_While = visit_For
+
+    def visit_Call(self, node):
+        name = dotted(node.func)
+        root, sep, tail = name.partition(".")
+        resolved = (self.aliases.get(root) or "") + sep + tail
+        if self.in_async and resolved in BLOCKING:
+            self.report("PERF001", node, resolved)
+        receiver, _, method = name.rpartition(".")
+        if self.in_loop and method == "execute" and receiver.split(".")[-1] in DB_NAMES:
+            self.report("PERF002", node, name)
+        self.generic_visit(node)
+
+    def visit_ExceptHandler(self, node):
+        caught = dotted(node.type)
+        broad = node.type is None or caught in {"Exception", "BaseException"}
+        only_pass = len(node.body) == 1 and isinstance(node.body[0], ast.Pass)
+        if broad and only_pass:
+            self.report("REL001", node, caught or "bare except")
+        self.generic_visit(node)
