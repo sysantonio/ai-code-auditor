@@ -37,6 +37,8 @@ RULES = {
     "SEC004": ("Explicit Python input reaches a SQL-like execution argument", "Review receiver identity and data provenance; use parameter binding for values and explicit validation of SQL structure."),
     "SEC006": ("Laravel request input reaches a raw SQL text argument",
                "Verify the actual request origin and SQL API. Bind values rather than concatenate input; allowlist any required identifiers."),
+    "SEC007": ("Laravel request input reaches raw SQL via a private helper",
+               "Review the resolved helper and SQL text provenance; bind values and validate any required identifiers."),
     "SEC005": ("Explicit Python input reaches dynamic evaluation", "Replace dynamic evaluation of external input with a bounded parser or explicit operation dispatch."),
     "SEC003": ("Explicit PHP shell execution", "Review argument handling and authorization. Prefer a constrained API to shell execution."),
     "REL002": ("Empty exception handler", "Make the intended fallback explicit and test failure propagation; an empty handler may be intentional."),
@@ -50,6 +52,8 @@ RULES = {
     "PERF007": ("Laravel database query inside a foreach", "Measure queries at two input sizes. Consider eager loading or a set-based query only if equivalent."),
     "PERF008": ("Doctrine query inside a foreach", "Measure actual DB round trips, including identity-map/cache behavior. Consider prefetching or batching."),
     "PERF009": ("Possible lazy Eloquent relationship in a foreach", "Measure query counts with multiple models. If equivalent, explicitly eager-load the relationship and assert result equality."),
+    "PERF010": ("Laravel query reached through a private helper inside foreach",
+                "Measure actual query counts and latency. Preserve locking, transaction retries, ordering and side effects before changing a query path."),
     "ARCH003": ("Configured layer dependency boundary crossed", "Review the dependency direction and move the contract or implementation to the appropriate layer."),
 }
 
