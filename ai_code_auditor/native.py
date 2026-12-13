@@ -4,6 +4,7 @@ from importlib import import_module
 
 from .checks import Finding
 from .php_context import framework_findings
+from .native_context import await_context, rust_context, go_json_candidates
 
 EXTENSIONS = {
     ".py": "python", ".php": "php", ".js": "javascript", ".jsx": "javascript",
@@ -109,7 +110,7 @@ def inspect(raw, path, language, extension, parser, boundaries=(), eloquent=None
             if body is not None and all(c.type in COMMENTS for c in body.named_children):
                 emit("REL002", "empty catch")
         if language in {"javascript", "typescript"} and kind == "await_expression" and loop:
-            emit("PERF003", "await in loop")
+            emit("PERF003", await_context(raw, node, lexeme))
         if language == "php":
             if kind == "function_call_expression":
                 function = lexeme(raw, node.child_by_field_name("function")).lower()
@@ -127,7 +128,7 @@ def inspect(raw, path, language, extension, parser, boundaries=(), eloquent=None
             if function is not None and function.type == "field_expression":
                 field = lexeme(raw, function.child_by_field_name("field"))
                 if field in {"unwrap", "expect"}:
-                    emit("REL003", "unwrap/expect call")
+                    emit("REL003", rust_context(raw, function, lexeme))
         if language == "java" and kind == "method_invocation" and loop:
             method = lexeme(raw, node.child_by_field_name("name"))
             receiver = lexeme(raw, node.child_by_field_name("object")).lower()
@@ -142,6 +143,12 @@ def inspect(raw, path, language, extension, parser, boundaries=(), eloquent=None
             if kind in LOOPS and any(x is not None and child == x for x in once):
                 child_loop = outer_loop
             stack.append((child, child_loop, scope))
+    if language == "go":
+        for node, scope in go_json_candidates(raw, tree.root_node, lexeme):
+            findings.append(Finding("REL004", path, node.start_point.row + 1,
+                                    scope, "unknown-field rejection does not reject duplicate JSON keys", anchor(raw, node)))
+            if len(findings) > 1000:
+                raise ValueError("file exceeds 1,000 findings")
     if language == "php":
         findings.extend(framework_findings(raw, tree.root_node, path, anchor))
         if eloquent is not None:

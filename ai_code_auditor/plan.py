@@ -9,7 +9,6 @@ from . import __version__
 from .checks import RULES, PRIORITY
 from .exceptions import HASH, digest
 from .git_source import audit_git
-from .io import read_json
 from .review import PLANS
 from .__main__ import language_selection
 

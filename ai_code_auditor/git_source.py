@@ -1,6 +1,6 @@
 """Read exact committed blobs, without checking out or running repository code."""
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import re
 import subprocess
 
