@@ -1,5 +1,8 @@
 name: Static review checks
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: ['validation/own-products-v051']
+  pull_request:
 permissions:
   contents: read
 jobs:

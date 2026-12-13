@@ -1,0 +1,103 @@
+[
+  {
+    "id": "migration-guard",
+    "commit": "3c1028af3bbe478e3cde9a7184869dfb06558089",
+    "root": ".",
+    "languages": "javascript",
+    "prefixes": [
+      "src/",
+      "project/",
+      "context/",
+      "dashboard/",
+      "mcp/",
+      "bin/",
+      "web/"
+    ],
+    "exact": [
+      "action.mjs",
+      "cli.mjs",
+      "scripts/rehearse.mjs",
+      "scripts/disposable-postgres.mjs",
+      "scripts/lock-rehearsal.mjs"
+    ],
+    "exclude": [
+      "context/checks.mjs",
+      "dashboard/checks.mjs",
+      "dashboard/pilot.mjs",
+      "dashboard/smoke.mjs"
+    ]
+  },
+  {
+    "id": "sql-time-machine",
+    "commit": "6fbf45813e812eb5c9afe2850ccbe5cf6073c5d9",
+    "root": ".",
+    "languages": "rust,javascript,python",
+    "prefixes": [
+      "src/"
+    ],
+    "exact": [
+      "web/compare.mjs",
+      "scripts/notices.py",
+      "scripts/package.py"
+    ],
+    "exclude": []
+  },
+  {
+    "id": "slotproof",
+    "commit": "41440d60cc91383286cc46e1b8731286317e9b83",
+    "root": "src",
+    "languages": "php",
+    "prefixes": [
+      ""
+    ],
+    "exact": [],
+    "exclude": []
+  },
+  {
+    "id": "api-flight-recorder",
+    "commit": "e1305a71bcb3161f9a4581636472400c807eed4a",
+    "root": ".",
+    "languages": "go",
+    "prefixes": [],
+    "exact": [
+      "fixture.go",
+      "recorder.go"
+    ],
+    "exclude": []
+  },
+  {
+    "id": "webhook-ledger",
+    "commit": "b13dd730aaef0acc8d67f480d8319c11b524d53f",
+    "root": "webhook_ledger",
+    "languages": "python",
+    "prefixes": [
+      ""
+    ],
+    "exact": [],
+    "exclude": []
+  },
+  {
+    "id": "lateframe",
+    "commit": "daca678f496e39a685d46a169415a8b083ed1dcf",
+    "root": ".",
+    "languages": "javascript",
+    "prefixes": [
+      "src/",
+      "bin/",
+      "web/"
+    ],
+    "exact": [],
+    "exclude": []
+  },
+  {
+    "id": "ai-code-auditor",
+    "commit": "58a7b9c7eff20f7105d137adc849483f9e273b8b",
+    "root": "ai_code_auditor",
+    "languages": "python",
+    "prefixes": [
+      ""
+    ],
+    "exact": [],
+    "exclude": []
+  }
+]

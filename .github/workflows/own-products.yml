@@ -1,0 +1,114 @@
+name: Own public product audit (read-only)
+on:
+  push:
+    branches: ['validation/own-products-v051']
+permissions:
+  contents: read
+jobs:
+  portfolio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install --only-binary=:all: -r requirements-multilang.txt ruff==0.11.13
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/migration-guard
+          ref: 3c1028af3bbe478e3cde9a7184869dfb06558089
+          path: pilots/migration-guard
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/sql-time-machine
+          ref: 6fbf45813e812eb5c9afe2850ccbe5cf6073c5d9
+          path: pilots/sql-time-machine
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/slotproof
+          ref: 41440d60cc91383286cc46e1b8731286317e9b83
+          path: pilots/slotproof
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/api-flight-recorder
+          ref: e1305a71bcb3161f9a4581636472400c807eed4a
+          path: pilots/api-flight-recorder
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/webhook-ledger
+          ref: b13dd730aaef0acc8d67f480d8319c11b524d53f
+          path: pilots/webhook-ledger
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/lateframe
+          ref: daca678f496e39a685d46a169415a8b083ed1dcf
+          path: pilots/lateframe
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Prepare reviewed analyzer configurations outside target trees
+        run: |
+          mkdir -p "$RUNNER_TEMP/aca-eslint"
+          npm install --prefix "$RUNNER_TEMP/aca-eslint" --ignore-scripts --no-audit --no-fund --save-exact eslint@9.39.1
+          cp scripts/pilot-eslint.mjs "$RUNNER_TEMP/aca-eslint.config.mjs"
+          printf 'parameters:\n    tmpDir: %s\n' "$RUNNER_TEMP/aca-phpstan-cache" > "$RUNNER_TEMP/aca-phpstan.neon"
+          curl -fLsS --retry 2 https://github.com/phpstan/phpstan/releases/download/2.4.0/phpstan.phar -o "$RUNNER_TEMP/phpstan.phar"
+          echo "1c11abdb3f030d51decea6c533be6d1f7145c672a06bb1213e466857c2a57b76  $RUNNER_TEMP/phpstan.phar" | sha256sum -c -
+          echo "ACA_ESLINT=$RUNNER_TEMP/aca-eslint/node_modules/eslint/bin/eslint.js" >> "$GITHUB_ENV"
+          echo "ACA_ESLINT_CONFIG=$RUNNER_TEMP/aca-eslint.config.mjs" >> "$GITHUB_ENV"
+          echo "ACA_PHPSTAN=$RUNNER_TEMP/phpstan.phar" >> "$GITHUB_ENV"
+          echo "ACA_PHPSTAN_CONFIG=$RUNNER_TEMP/aca-phpstan.neon" >> "$GITHUB_ENV"
+      - name: Audit immutable runtime scopes and test workspace imports
+        run: python -m scripts.own_products
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: own-public-product-audits-v051
+          path: own-product-audits/
+          if-no-files-found: error
+          retention-days: 14
+
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/sql-time-machine
+          ref: 6fbf45813e812eb5c9afe2850ccbe5cf6073c5d9
+          path: pilots/sql-time-machine
+          persist-credentials: false
+      - name: Run Clippy on the pinned public Rust product
+        run: |
+          mkdir clippy-pilot
+          cargo clippy --locked --manifest-path pilots/sql-time-machine/Cargo.toml --lib --bins --message-format=json > "$RUNNER_TEMP/aca-clippy.jsonl"
+          python -m scripts.pilot_clippy "$RUNNER_TEMP/aca-clippy.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: clippy-public-product
+          path: clippy-pilot/
+          if-no-files-found: error
+          retention-days: 14
