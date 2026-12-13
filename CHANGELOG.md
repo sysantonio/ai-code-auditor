@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- Add typed Laravel request-to-raw-SQL straight-line signal SEC006.
+- Add literal host network, host PID and Docker socket configuration checks.
+- Integrate pinned local Gitleaks with stripped secret evidence and a consolidated secrets channel.
+- Revalidate multiple local manifests in a standalone portfolio report; document commercial service scope.
+
 ## 0.6.0
 
 - Redacted exact-commit credential and configuration signals, including hidden env/workflow paths.

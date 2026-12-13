@@ -21,3 +21,7 @@ The optional cache is operator-owned and not an authenticated evidence store; do
 ## v0.6
 
 Secret/configuration checks are candidates only; never use them to test or validate a credential. Default security reports omit values, snippets and raw paths. Online dependency lookups are opt-in and send exact package identifiers to OSV; no private inventories in public CI. Consolidated reports are operator-attested, not cryptographic provenance, and never approve a merge. Maintain independently reviewed required channels. No exhaustive security certification.
+
+## v0.7
+
+The Gitleaks wrapper trusts an operator-reviewed local executable with exact binary SHA-256; it does not fetch tools automatically. The raw report is temporary and never uploaded. File hashes refer to names, not values. Selected-file staging is not independently verified scanner coverage. The portfolio revalidates original local manifests but cannot authenticate their authors or assert complete security. Laravel flow coverage is deliberately limited to direct typed request methods, straight-line assignments and known raw SQL APIs.

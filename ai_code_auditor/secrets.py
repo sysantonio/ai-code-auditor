@@ -109,8 +109,9 @@ def execute(root, commit, executable, expected):
         report = base / "private-report.json"
         # stdout/stderr can contain tool errors or paths even with redaction.
         # Discard both. Do not copy environment-provided Gitleaks configuration.
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GITLEAKS")}
-        env["HOME"] = str(base)
+        # No inherited credentials, tokens, proxy or provider configuration.
+        env = {k: os.environ[k] for k in ("PATH","SYSTEMROOT","WINDIR","LANG","LC_ALL") if k in os.environ}
+        env.update(HOME=str(base), XDG_CONFIG_HOME=str(base), TMPDIR=str(base), TEMP=str(base), TMP=str(base))
         command = [str(executable), "dir", str(source), "--config", str(config),
                    "--gitleaks-ignore-path", str(ignore), "--ignore-gitleaks-allow",
                    "--redact=100", "--no-banner", "--no-color", "--exit-code", str(LEAK_EXIT),

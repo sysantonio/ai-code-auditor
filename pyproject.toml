@@ -34,6 +34,7 @@ aca-security = "ai_code_auditor.security:main"
 aca-deps = "ai_code_auditor.dependencies:main"
 aca-consolidate = "ai_code_auditor.consolidate:main"
 aca-secrets = "ai_code_auditor.secrets:main"
+aca-portfolio = "ai_code_auditor.portfolio:main"
 
 [tool.setuptools]
 packages = ["ai_code_auditor"]
