@@ -1,0 +1,17 @@
+name: ACA self-review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: aca-self-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  static-review:
+    uses: ./.github/workflows/reusable-pr-audit.yml
+    with:
+      root: ai_code_auditor
+      languages: python
+      fail-on: high
+      upload-report: false
