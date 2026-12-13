@@ -11,7 +11,7 @@ from .__main__ import language_selection
 from .git_source import audit_git
 from .scan import read_regular
 from .plan import validate_plan
-from .io import read_json
+from .io import decode_json
 
 
 def junit(raw):
@@ -84,7 +84,15 @@ def main(argv=None):
         a = Counter(f.fingerprint for f in old.findings)
         b = Counter(f.fingerprint for f in new.findings)
         removed, added = sum((a-b).values()), sum((b-a).values())
-        targets = validate_plan(read_json(args.plan), args.base, languages, a, root=args.root) if args.plan else set()
+        plan_binding = {}
+        targets = set()
+        if args.plan:
+            plan_raw = read_regular(args.plan, 2 * 1024 * 1024)
+            plan = decode_json(plan_raw)
+            targets = validate_plan(plan, args.base, languages, a, root=args.root)
+            plan_binding["planSha256"] = sha256(plan_raw).hexdigest()
+            if "inventoryId" in plan:
+                plan_binding.update(inventoryId=plan["inventoryId"], decisionSha256=plan["decisionSha256"])
         unresolved = sum(b[k] > 0 for k in targets)
         raw = read_regular(args.junit, 2 * 1024 * 1024)
         counts = junit(raw)
@@ -95,7 +103,8 @@ def main(argv=None):
                           "removedSignals": removed, "addedSignals": added, "existingSignals": sum((a&b).values()),
                           "targetedSignals": len(targets), "unresolvedTargets": unresolved,
                           "testEvidence": counts, "testReportSha256": sha256(raw).hexdigest(),
-                          "testRevisionAttestedByOperator": args.test_head, "provenanceVerified": False}, indent=2))
+                          "testRevisionAttestedByOperator": args.test_head, "provenanceVerified": False,
+                          **plan_binding}, indent=2))
         return 1 if blocked else 2 if incomplete else 0
     except (ValueError, OSError, ET.ParseError, RecursionError) as exc:
         print("Fix review incomplete: " + str(exc), file=sys.stderr)

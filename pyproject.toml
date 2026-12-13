@@ -38,6 +38,7 @@ aca-portfolio = "ai_code_auditor.portfolio:main"
 aca-benchmark = "ai_code_auditor.benchmark:main"
 aca-handoff = "ai_code_auditor.handoff:main"
 aca-triage = "ai_code_auditor.triage:main"
+aca-proposal = "ai_code_auditor.proposal:main"
 
 [tool.setuptools]
 packages = ["ai_code_auditor"]
