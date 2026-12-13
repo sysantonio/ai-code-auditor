@@ -20,7 +20,7 @@ from .workspace import project
 from .git_source import SHA
 from .security import RULES as SECURITY_RULES
 
-CHANNELS={"code","security","dependencies","sql-migrations","sql-performance","api-regression"}
+CHANNELS={"code","security","secrets","dependencies","sql-migrations","sql-performance","api-regression"}
 MAX_REPORT=16*1024*1024
 
 def require(ok,message):
@@ -67,6 +67,26 @@ def security(doc,commit):
     expected="INCOMPLETE" if not files or unreadable else "BLOCK" if total else "REVIEW"
     require(doc.get("verdict")==expected,"security verdict mismatch")
     return result(expected,total,{"files":files,"unreadableTextFiles":unreadable,"rules":counts})
+
+def secrets(doc,commit):
+    require(doc.get("schemaVersion")==1 and doc.get("kind")=="aca-gitleaks"
+            and doc.get("commit")==commit and isinstance(doc.get("binarySha256"),str)
+            and re.fullmatch(r"[a-f0-9]{64}",doc["binarySha256"]),"secret evidence identity mismatch")
+    files=doc.get("selectedFiles")
+    total=doc.get("signals")
+    rows=doc.get("findings")
+    require(integer(files,4096) and files>0 and integer(total,20000)
+            and isinstance(rows,list) and len(rows)==total,"invalid secret evidence counts")
+    counts={}
+    for row in rows:
+        require(isinstance(row,dict) and set(row)=={"rule","fileRef","line"}
+                and isinstance(row["rule"],str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}",row["rule"])
+                and isinstance(row["fileRef"],str) and re.fullmatch(r"[a-f0-9]{64}",row["fileRef"])
+                and integer(row["line"],10000000) and row["line"]>0,"invalid secret finding")
+        counts[row["rule"]]=counts.get(row["rule"],0)+1
+    verdict="BLOCK" if total else "REVIEW"
+    require(doc.get("verdict")==verdict and doc.get("ruleTotals")==counts,"secret evidence contradicts report")
+    return result(verdict,total,{"selectedFiles":files,"rules":counts})
 
 def dependencies(doc,commit):
     require(doc.get("kind")=="aca-dependencies" and doc.get("provider")=="osv-querybatch","invalid dependency report")
@@ -181,7 +201,7 @@ def api(doc,commit):
         changed+=item["candidateChanges"]
     return result("INCOMPLETE" if errors else "BLOCK" if changed else "REVIEW",changed,{"cases":len(cases),"incompleteCases":errors})
 
-ADAPTERS={"code":code,"security":security,"dependencies":dependencies,
+ADAPTERS={"code":code,"security":security,"secrets":secrets,"dependencies":dependencies,
           "sql-migrations":migrations,"sql-performance":performance,"api-regression":api}
 
 def consolidate(manifest,directory):
@@ -220,7 +240,7 @@ def consolidate(manifest,directory):
         doc=record(decode_json(raw))
         row=ADAPTERS[channel](doc,commit)
         entries[channel]={**row,"reportSha256":sha256(raw).hexdigest(),
-                          "revisionBinding":"report" if channel in {"code","security","sql-migrations","api-regression"} else "operator-attested"}
+                          "revisionBinding":"report" if channel in {"code","security","secrets","sql-migrations","api-regression"} else "operator-attested"}
     for channel in required:
         if channel not in entries:
             entries[channel]={"verdict":"INCOMPLETE","signals":0,"summary":{"reason":"required-evidence-missing"},
