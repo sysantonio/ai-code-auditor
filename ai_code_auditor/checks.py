@@ -34,6 +34,8 @@ RULES = {
                  "Review responsibilities and branch coverage. Split only along meaningful contracts, not to satisfy a metric."),
     "SEC001": ("Explicit shell execution in subprocess", "Review command construction and input provenance. Prefer argument arrays with shell disabled where possible."),
     "SEC002": ("Potentially unsafe Python deserialization", "Only deserialize pickle from trusted, integrity-protected sources. Prefer validated data formats for external input."),
+    "SEC004": ("Explicit Python input reaches a SQL-like execution argument", "Review receiver identity and data provenance; use parameter binding for values and explicit validation of SQL structure."),
+    "SEC005": ("Explicit Python input reaches dynamic evaluation", "Replace dynamic evaluation of external input with a bounded parser or explicit operation dispatch."),
     "SEC003": ("Explicit PHP shell execution", "Review argument handling and authorization. Prefer a constrained API to shell execution."),
     "REL002": ("Empty exception handler", "Make the intended fallback explicit and test failure propagation; an empty handler may be intentional."),
     "REL004": ("Go JSON decoder may accept duplicate keys despite unknown-field rejection",

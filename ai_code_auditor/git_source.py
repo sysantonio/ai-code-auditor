@@ -35,7 +35,7 @@ def revision(root, value):
     return value
 
 
-def committed_sources(root, ref, languages):
+def committed_sources(root, ref, languages, *, selector=None):
     root = Path(root)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("choose a regular directory within the local Git checkout")
@@ -60,7 +60,7 @@ def committed_sources(root, ref, languages):
             if not name.startswith(prefix + "/"):
                 raise ValueError("unexpected file outside selected Git scope")
             name = name[len(prefix) + 1:]
-        if not language_of(name, languages):
+        if not (selector(name) if selector is not None else language_of(name, languages)):
             continue
         safe_name(name)
         if mode not in {b"100644", b"100755"} or kind != b"blob":

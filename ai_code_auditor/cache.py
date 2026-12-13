@@ -20,7 +20,7 @@ MAX_BYTES = 64 * 1024 * 1024
 
 def engine_id():
     digest = sha256()
-    for module in ("checks.py", "scan.py", "architecture.py", "cache.py"):
+    for module in ("checks.py", "scan.py", "architecture.py", "cache.py", "flow.py"):
         digest.update((Path(__file__).parent / module).read_bytes())
     return [__version__, platform.python_implementation(), sys.version, digest.hexdigest()]
 
