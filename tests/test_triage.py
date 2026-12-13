@@ -149,6 +149,9 @@ class TriageTests(TestCase):
         self.assertEqual(report["targetedSignals"], 1)
         self.assertEqual(report["unresolvedTargets"], 0)
         self.assertEqual(report["verdict"], "REVIEW")
+        self.assertEqual(report["planSha256"], sha256(path.read_bytes()).hexdigest())
+        self.assertEqual(report["inventoryId"], plan["inventoryId"])
+        self.assertEqual(report["decisionSha256"], plan["decisionSha256"])
         self.assertFalse(report["provenanceVerified"])
         junit.write_text('<testsuite tests="1" failures="1"><testcase name="fixture"><failure/></testcase></testsuite>', encoding="utf-8")
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
