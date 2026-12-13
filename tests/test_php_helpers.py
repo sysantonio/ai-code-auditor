@@ -135,3 +135,44 @@ private function c($x) { return $this->d($x); }
 private function d($x) { return $this->e($x); }
 private function e($x) { return Store::select($x); }
 """))
+
+    def test_mixed_helper_and_direct_request_text(self):
+        hits = self.scan("""
+public function run(Incoming $r) {
+    $sql = $this->build($r->input('a'));
+    return Store::select($sql . $r->input('b'));
+}
+private function build($text) { return $text; }
+""")
+        self.assertEqual([f.rule for f in hits], ["SEC007"])
+
+    def test_unknown_argument_evaluation_stops_helper_taint(self):
+        self.assertFalse(self.scan("""
+public function run(Incoming $r) { return $this->first($r->input('a')); }
+private function first($text) { return $this->second($text, unknown($text)); }
+private function second($text, $other) { return Store::select($text); }
+"""))
+        self.assertFalse(self.scan("""
+public function run(Incoming $r) {
+    $sql = $this->first($r->input('a'));
+    return Store::select($sql);
+}
+private function first($text) {
+    $value = $this->second($text, unknown($text));
+    return $value;
+}
+private function second($text, $other) { return $text; }
+"""))
+
+    def test_helper_body_change_introduces_signal_at_unchanged_caller(self):
+        before = """
+public function run(array $rows) {
+    foreach ($rows as $row) { $this->read($row); }
+}
+private function read($x) { return $x; }
+"""
+        after = before.replace("return $x;", "return Store::select('SELECT ?', [$x]);")
+        self.assertEqual(self.scan(before), [])
+        hits = self.scan(after)
+        self.assertEqual([f.rule for f in hits], ["PERF010"])
+        self.assertEqual(hits[0].scope, r"App\Service.run")

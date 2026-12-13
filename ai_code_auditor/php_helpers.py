@@ -215,7 +215,10 @@ class ClassAnalysis:
                     sub, args = local
                     if sub.query or sub.sql:
                         return None
-                    mask = substitute(sub.returned, [plain_mask(raw, a, env, set()) for a in args])
+                    masks = [plain_mask(raw, a, env, set()) for a in args]
+                    if any(m is None for m in masks):
+                        return None
+                    mask = substitute(sub.returned, masks)
                 if mask is None or last:
                     return None
                 env[name_of_target] = mask
@@ -227,6 +230,10 @@ class ClassAnalysis:
             if local is not None:
                 sub, args = local
                 masks = [plain_mask(raw, a, env, set()) for a in args]
+                if any(m is None for m in masks):
+                    # Unknown argument evaluation may have side effects. Keep
+                    # only the syntactic repeated-query candidate, not taint.
+                    return Summary(None, 0, sub.query) if sub.query else None
                 sql = substitute(sub.sql, masks)
                 return Summary(substitute(sub.returned, masks) if returning else None,
                                sql or 0, sub.query)
@@ -299,9 +306,9 @@ class ClassAnalysis:
             elif sink(raw, expr, self.aliases):
                 args = positional(expr)
                 sql = plain_mask(raw, args[0], env, requests) if args else None
-                # Direct-source cases remain owned by SEC006. This rule
-                # reports helper-derived text, not the existing direct path.
-                if sql is not None and sql & 2 and not sql & 1:
+                # A mixed direct/helper expression also needs this signal:
+                # SEC006 stops at the earlier unknown helper assignment.
+                if sql is not None and sql & 2:
                     yield Finding("SEC007", path, expr.start_point.row+1, scope,
                                   "helper-derived request text reaches Laravel raw SQL",
                                   anchor(raw, expr))
