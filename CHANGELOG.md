@@ -5,6 +5,7 @@
 - Add a reusable read-only pull-request audit and self-review workflow.
 - Compare revision-bound performance evidence with explicit regression budgets.
 - Add bounded private Laravel helper summaries for foreach query candidates (PERF010) and request-to-SQL candidates (SEC007).
+- Add local audit-capture handoff and revision/root-bound supervised finding triage with explicit correction targets.
 
 ## 0.7.0
 

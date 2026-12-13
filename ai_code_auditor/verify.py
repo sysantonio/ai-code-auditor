@@ -84,7 +84,7 @@ def main(argv=None):
         a = Counter(f.fingerprint for f in old.findings)
         b = Counter(f.fingerprint for f in new.findings)
         removed, added = sum((a-b).values()), sum((b-a).values())
-        targets = validate_plan(read_json(args.plan), args.base, languages, a) if args.plan else set()
+        targets = validate_plan(read_json(args.plan), args.base, languages, a, root=args.root) if args.plan else set()
         unresolved = sum(b[k] > 0 for k in targets)
         raw = read_regular(args.junit, 2 * 1024 * 1024)
         counts = junit(raw)
