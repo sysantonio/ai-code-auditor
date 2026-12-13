@@ -130,7 +130,8 @@ def python_summary(raw, name, package, boundaries):
     if nodes > MAX_NODES:
         raise ValueError("syntax tree exceeds 100,000 nodes")
     checked = Checks(name, tree)
-    found = checked.findings
+    from .flow import review_flow
+    found = checked.findings + review_flow(name, tree)
     if boundaries:
         from .architecture import match_boundaries, python_imports
         found.extend(match_boundaries(name, "python", list(python_imports(tree)), boundaries))

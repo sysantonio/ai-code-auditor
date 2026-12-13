@@ -28,6 +28,8 @@ PLANS = {
     "MAINT001": "Trace the function's responsibilities and branch coverage. Propose characterization tests before separating independently changing behavior.",
     "SEC001": "Trace command construction and trust boundaries; test literal arguments and rejection of unexpected input.",
     "SEC002": "Trace serialized bytes to their origin; verify trust and integrity requirements and test rejection of untrusted data.",
+    "SEC004": "Trace the local assignment chain and actual database receiver. Verify parameter binding and tests for untrusted values; do not infer reachability from syntax alone.",
+    "SEC005": "Trace the input and dynamic evaluation boundary. Verify the intended data contract and replace evaluation with constrained parsing where appropriate.",
     "SEC003": "Trace command arguments and permissions; verify that unexpected input cannot alter the intended command.",
     "REL002": "Inspect the caught type, cleanup and caller expectations. Test an expected exception and an unexpected one.",
     "REL004": "Trace input provenance and any earlier key validation. Test duplicate decoded keys and case aliases with the actual decoder and schema; do not assume unknown-field rejection is strict validation.",

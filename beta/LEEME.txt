@@ -1,10 +1,10 @@
-AI CODE AUDITOR | BETA LOCAL v0.5 (Windows x64)
+AI CODE AUDITOR | BETA LOCAL v0.6 (Windows x64)
 Extrae TODO el ZIP en una carpeta de tu perfil. Ejecuta Abrir-beta.cmd.
 Usuario: auditor. Copia la contrasena temporal de la consola.
 Validar-beta.cmd verifica el arranque, la demo de Python/PHP, HTTP y PDF.
 No requiere instalar Python, Git ni Docker para abrir la demo.
 Los ejemplos son ficticios, no datos de clientes. El panel solo escucha
-en 127.0.0.1. La base queda en %LOCALAPPDATA%\AI-Code-Auditor-Beta-0.5.
+en 127.0.0.1. La base queda en %LOCALAPPDATA%\AI-Code-Auditor-Beta-0.6.
 No ejecuta analizadores externos ni agentes por defecto. El modo Git y
 la orquestacion Docker requieren instalaciones separadas.
 Conserva MANIFEST.txt, SHA256SUMS.txt y licencias incluidas.

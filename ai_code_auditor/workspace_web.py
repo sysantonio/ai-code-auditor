@@ -40,7 +40,7 @@ def render(store, selected=None, standalone=False, before=2**63-1):
     if selected and p is None:
         raise ValueError("unknown project")
     title = p["name"] if p else "Workspace"
-    body = ['<header><div class="eyebrow">AI CODE AUDITOR / 0.4 · PRIVATE EVIDENCE</div>',
+    body = ['<header><div class="eyebrow">AI CODE AUDITOR / 0.6 · PRIVATE EVIDENCE</div>',
             "<h1>"+esc(title)+"</h1><p>Code quality and review evidence · local-first</p></header><main>"]
     if not standalone:
         body.append('<nav class="panel"><h2>Projects</h2>'+" · ".join(

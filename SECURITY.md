@@ -17,3 +17,7 @@ The v0.4 workspace is a single-operator loopback-only read-only HTTP service wit
 ## v0.5
 
 The optional cache is operator-owned and not an authenticated evidence store; do not restore untrusted caches. Docker execution is opt-in with a trusted local daemon and approved exact image ID. Never run hostile candidate code on a shared or privileged host. The unittest profile intentionally executes reviewed Python code only after explicit approval; report hashes do not authenticate the test harness or runner. Agent Brain demo export is synthetic-only. PDF and portable outputs are local evaluation artifacts; Windows binaries are not code signed. No production deployment or independent security certification is asserted.
+
+## v0.6
+
+Secret/configuration checks are candidates only; never use them to test or validate a credential. Default security reports omit values, snippets and raw paths. Online dependency lookups are opt-in and send exact package identifiers to OSV; no private inventories in public CI. Consolidated reports are operator-attested, not cryptographic provenance, and never approve a merge. Maintain independently reviewed required channels. No exhaustive security certification.

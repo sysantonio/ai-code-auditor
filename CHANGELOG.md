@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Redacted exact-commit credential and configuration signals, including hidden env/workflow paths.
+- Two conservative Python straight-line input propagation rules; update cache engine identity.
+- Explicit live OSV querybatch for supported lockfiles and declared Python pins, with incomplete coverage handling.
+- Revision-attested six-channel JSON/HTML review with missing-channel and contradictory-budget checks.
+- Controlled real Migration Guard, SQL Time Machine and API Flight Recorder interoperability demo and public dependency pilot.
+
 ## 0.5.1
 
 - Add a conservative Go JSON validation review signal derived from the product pilot.

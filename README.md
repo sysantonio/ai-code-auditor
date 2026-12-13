@@ -119,3 +119,7 @@ See [orchestration and trust boundaries](docs/orchestration.md), [workspace repo
 ### v0.5.1 pilot refinement
 
 REL004 flags a narrow Go `encoding/json` decoder pattern: local `NewDecoder`, direct `DisallowUnknownFields`, then `Decode(&value)`. It is a review signal, not proof of vulnerability or missing validation. Existing validated input can be benign. PERF003 and REL003 retain their fingerprints and gate semantics but identify reader/async-iteration and formatting-macro contexts. Do not waive on a method name or macro alone. The real-product pilot motivated these changes and cleanup of five unused bindings. See the pilot validation reports for context.
+
+## v0.6 · Consolidated audit evidence
+
+`aca-security` reviews committed credential/configuration candidates without outputting values. The Python engine adds narrow straight-line input propagation checks (SEC004/SEC005). `aca-deps --online` explicitly queries OSV for supported exact package inventories. `aca-consolidate` validates and summarizes revision-attested code, security, dependency, Migration Guard, SQL Time Machine and local API replay harness evidence. Missing required evidence cannot become a clean review. See [trust boundaries and usage](docs/consolidated.md). No full dataflow, verified attestations, history scan, automatic patching or remote deployment.

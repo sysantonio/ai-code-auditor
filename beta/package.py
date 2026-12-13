@@ -32,7 +32,7 @@ def package(dest):
         "Lib\nDLLs\nvendor\n..\n",encoding="ascii")
     source=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
     packages=sorted(p.name for p in (runtime/"vendor").glob("*.dist-info"))
-    (dest/"MANIFEST.txt").write_text("AI Code Auditor v0.5 evaluation package\nSource: "+source+
+    (dest/"MANIFEST.txt").write_text("AI Code Auditor v0.6 evaluation package\nSource: "+source+
         "\nCPython: "+sys.version.split()[0]+"\nInstalled wheel metadata:\n"+"\n".join(packages)+
         "\nThird-party licenses are preserved in runtime and vendor wheel metadata.\nNo code signature or license change.\n",encoding="utf-8")
     files=sorted(p for p in dest.rglob("*") if p.is_file())
