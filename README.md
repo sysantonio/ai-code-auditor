@@ -123,3 +123,7 @@ REL004 flags a narrow Go `encoding/json` decoder pattern: local `NewDecoder`, di
 ## v0.6 · Consolidated audit evidence
 
 `aca-security` reviews committed credential/configuration candidates without outputting values. The Python engine adds narrow straight-line input propagation checks (SEC004/SEC005). `aca-deps --online` explicitly queries OSV for supported exact package inventories. `aca-consolidate` validates and summarizes revision-attested code, security, dependency, Migration Guard, SQL Time Machine and local API replay harness evidence. Missing required evidence cannot become a clean review. See [trust boundaries and usage](docs/consolidated.md). No full dataflow, verified attestations, history scan, automatic patching or remote deployment.
+
+## v0.7 · Deeper local review and portfolio
+
+SEC006 follows simple straight-line assignments from an explicitly typed Laravel Request to raw SQL text, without executing the framework. `aca-security` adds literal socket/host-network/host-PID configuration signals. `aca-secrets` runs an operator-approved, SHA-256-pinned local Gitleaks binary on bounded committed text; only projected rule counts and file-reference hashes are retained. The consolidator accepts the optional secrets channel. `aca-portfolio` builds a local HTML overview of multiple revalidated project/revision manifests. See [v0.7 operation and limitations](docs/deeper-audit.md) and [service scope](docs/audit-service.md). No remote dashboard or production deployment.

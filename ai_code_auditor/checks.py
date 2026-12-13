@@ -35,6 +35,8 @@ RULES = {
     "SEC001": ("Explicit shell execution in subprocess", "Review command construction and input provenance. Prefer argument arrays with shell disabled where possible."),
     "SEC002": ("Potentially unsafe Python deserialization", "Only deserialize pickle from trusted, integrity-protected sources. Prefer validated data formats for external input."),
     "SEC004": ("Explicit Python input reaches a SQL-like execution argument", "Review receiver identity and data provenance; use parameter binding for values and explicit validation of SQL structure."),
+    "SEC006": ("Laravel request input reaches a raw SQL text argument",
+               "Verify the actual request origin and SQL API. Bind values rather than concatenate input; allowlist any required identifiers."),
     "SEC005": ("Explicit Python input reaches dynamic evaluation", "Replace dynamic evaluation of external input with a bounded parser or explicit operation dispatch."),
     "SEC003": ("Explicit PHP shell execution", "Review argument handling and authorization. Prefer a constrained API to shell execution."),
     "REL002": ("Empty exception handler", "Make the intended fallback explicit and test failure propagation; an empty handler may be intentional."),

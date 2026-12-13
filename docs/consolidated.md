@@ -84,3 +84,7 @@ copied to the combined report. Required channels and scopes must be chosen by
 a reviewer independently of the candidate. The CI demo intentionally combines
 blocked SQL changes, supplied example plans, actual API replay and missing
 dependency evidence on a synthetic repository. It is not production evidence.
+
+## v0.7 optional channel
+
+Require `secrets` in addition to `security` if the project needs the separate Gitleaks evidence. The two channels can overlap. Use `aca-portfolio` for multiple original local manifests. See [deeper audit](deeper-audit.md).

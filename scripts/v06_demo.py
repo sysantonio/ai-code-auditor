@@ -70,6 +70,11 @@ def main():
         (output/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
         (output/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
         (output/"report.html").write_text(html(report),encoding="utf-8")
+        from ai_code_auditor.portfolio import overview,html as portfolio_html
+        portfolio=overview({"schemaVersion":1,"manifests":["manifest.json"]},output)
+        assert portfolio["verdict"]=="BLOCK" and portfolio["captures"]==1
+        (output/"portfolio.json").write_text(json.dumps(portfolio,indent=2),encoding="utf-8")
+        (output/"portfolio.html").write_text(portfolio_html(portfolio),encoding="utf-8")
         print("ACA_CONSOLIDATED "+json.dumps({"synthetic":True,"verdict":report["verdict"],
               "blocking":report["blockingChannels"],"incomplete":report["incompleteChannels"],
               "channels":{k:v["verdict"] for k,v in report["channels"].items()}}),flush=True)

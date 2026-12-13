@@ -53,7 +53,7 @@ def main():
     os.umask(0o077)
     testing="--self-test" in sys.argv
     tmp=TemporaryDirectory() if testing else None
-    private=Path(tmp.name)/"private" if testing else Path(os.environ.get("LOCALAPPDATA",Path.home()))/"AI-Code-Auditor-Beta-0.6"
+    private=Path(tmp.name)/"private" if testing else Path(os.environ.get("LOCALAPPDATA",Path.home()))/"AI-Code-Auditor-Beta-0.7"
     store=Store(private/"demo.sqlite")
     server=None
     try:
@@ -78,7 +78,7 @@ def main():
             assert len(store.history("demo-inventory"))==1
             print(json.dumps({"status":"PASS","projects":2,"audits":4,"pdf":"ok","nativePHP":"ok","http":"ok","runtime":sys.version.split()[0]}))
             return 0
-        print("AI CODE AUDITOR | BETA LOCAL 0.6",flush=True)
+        print("AI CODE AUDITOR | BETA LOCAL 0.7",flush=True)
         print("Abre "+url+"\nUsuario: auditor\nContraseña temporal: "+token+"\nDatos ficticios. Ctrl+C para cerrar.",flush=True)
         try:
             webbrowser.open(url)
