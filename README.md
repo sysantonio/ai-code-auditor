@@ -67,6 +67,8 @@ By default all new signals block. `--fail-on high` blocks only new security-rela
 | PERF008 | PHP | Typed Doctrine query candidates in foreach bodies |
 | ARCH003 | Python, PHP | Explicit configured dependency boundary |
 | PERF009 | PHP | Possible lazy local Eloquent relationship in a foreach |
+| PERF010 | PHP | Query reached through a same-class private helper in foreach |
+| SEC007 | PHP | Typed Laravel Request value reaches raw SQL through a private helper |
 
 All checks are syntactic. A detected call may be safe, intentionally sequential or protected by an invariant. Do not equate receiver names with actual database adapters or interpret a branch count as cyclomatic complexity. Duplicate bodies ignore docstrings and layout, not renamed variables; only functions with at least eight statements and 60 AST nodes, without nested definitions, are considered. Python architecture analysis does not yet resolve non-Python module graphs.
 

@@ -30,6 +30,7 @@ PLANS = {
     "SEC002": "Trace serialized bytes to their origin; verify trust and integrity requirements and test rejection of untrusted data.",
     "SEC004": "Trace the local assignment chain and actual database receiver. Verify parameter binding and tests for untrusted values; do not infer reachability from syntax alone.",
     "SEC006": "Trace the typed request, straight-line assignments and first SQL argument. Verify value binding and identifier allowlists; inspect validation and test the intended input contract.",
+    "SEC007": "Verify the same-class private method resolution, exact positional inputs and any helper return. Check validation, SQL text structure and binding on the actual path; use controlled fixtures.",
     "SEC005": "Trace the input and dynamic evaluation boundary. Verify the intended data contract and replace evaluation with constrained parsing where appropriate.",
     "SEC003": "Trace command arguments and permissions; verify that unexpected input cannot alter the intended command.",
     "REL002": "Inspect the caught type, cleanup and caller expectations. Test an expected exception and an unexpected one.",
@@ -42,6 +43,7 @@ PLANS = {
     "PERF007": "Trace the imported facade or typed builder/model, query execution and loop cardinality; test query counts and result equivalence.",
     "PERF008": "Trace the typed Doctrine repository, manager or builder and verify queries using a profiler and controlled inputs.",
     "PERF009": "Trace the local model declaration and relationship, collection retrieval and explicit/default eager loading. Compare query counts at two batch sizes, then assert identical results.",
+    "PERF010": "Resolve the helper chain and actual query terminal. Compare query counts and timing at representative sizes; test concurrency, locks, isolation, side effects, rollback and transaction retry behavior before batching.",
     "ARCH003": "Inspect the explicitly configured boundary, the imported module and dependency injection; test the contract before restructuring.",
 }
 SEVERITIES = {

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (v0.8 development)
+
+- Add a reusable read-only pull-request audit and self-review workflow.
+- Compare revision-bound performance evidence with explicit regression budgets.
+- Add bounded private Laravel helper summaries for foreach query candidates (PERF010) and request-to-SQL candidates (SEC007).
+
 ## 0.7.0
 
 - Add typed Laravel request-to-raw-SQL straight-line signal SEC006.

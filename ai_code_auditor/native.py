@@ -5,6 +5,7 @@ from importlib import import_module
 from .checks import Finding
 from .php_context import framework_findings
 from .php_flow import findings as php_flow_findings
+from .php_helpers import findings as php_helper_findings
 from .native_context import await_context, rust_context, go_json_candidates
 
 EXTENSIONS = {
@@ -153,6 +154,7 @@ def inspect(raw, path, language, extension, parser, boundaries=(), eloquent=None
     if language == "php":
         findings.extend(framework_findings(raw, tree.root_node, path, anchor))
         findings.extend(php_flow_findings(raw, tree.root_node, path, anchor))
+        findings.extend(php_helper_findings(raw, tree.root_node, path, anchor))
         if eloquent is not None:
             eloquent.add(raw, tree.root_node, path, anchor)
         if boundaries:

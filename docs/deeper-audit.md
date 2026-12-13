@@ -66,3 +66,26 @@ and not supplied is NOT_REQUIRED. The overview never adds overlapping
 diagnostics as unique defects. It is a read-only HTML view with no browser
 scripts, network resources or service deployment. No authentication or
 multi-tenant server is introduced; share only approved projected reports.
+
+## Private method context (v0.8 development)
+
+PERF010 recognizes a direct `$this->privateMethod(...)` in a foreach
+body when a bounded same-class helper chain reaches an explicit Laravel
+DB facade read, write/statement or recognized query-builder terminal.
+It does not treat the iterable expression, closure bodies, transaction
+retry counts or merely constructing a raw expression as a repeated query.
+Writes and generic statements carry a separate context hint. Even a
+read may need to run repeatedly for consistency, so measure before
+changing transaction, lock, isolation or retry semantics.
+
+SEC007 follows typed Request values into supported private helper
+parameters reaching a raw SQL text argument, or from a simple helper
+return into such an argument. Constant templates with separately bound
+values are not reported. SEC006 continues to own direct flows. The new
+rules resolve explicit positional, arity-matching instance calls only.
+Helpers must use a bounded straight-line subset (simple local assignments,
+a final call or return, at most four helper levels and 32 statements).
+Public/protected or static dispatch, traits, references, defaults, dynamic
+calls, loops in helpers, unknown transformations and cross-class calls
+are not inferred. No sanitizer analysis, alias proof, full call graph or
+confirmed injection claim. Methods with unsupported shapes may be missed.
