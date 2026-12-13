@@ -24,7 +24,6 @@ def render_pdf(store, project_id):
     teal=colors.HexColor("#086c67")
     border=colors.HexColor("#dce5e8")
     bg=colors.HexColor("#f1f5f6")
-    red=colors.HexColor("#a03c32")
     out=BytesIO()
     doc=SimpleDocTemplate(out,pagesize=A4,leftMargin=42,rightMargin=42,topMargin=66,bottomMargin=54,
         title="AI Code Auditor - review evidence",author="AI Code Auditor",pageCompression=1)

@@ -246,7 +246,7 @@ def main(argv=None):
         result=execute(args.root,args.commit,args.profile,args.image_id,args.reviewed_code,args.junit_output)
         print(json.dumps(result,indent=2))
         return {"REVIEW":0,"BLOCK":1,"INCOMPLETE":2}[result["verdict"]]
-    except (ValueError,OSError,subprocess.SubprocessError,RecursionError) as exc:
+    except (ValueError,OSError,subprocess.SubprocessError,RecursionError):
         # Never echo scanner output or source.
         print("Isolated audit incomplete: verify approved image, source, limits and Docker.",file=sys.stderr)
         return 2

@@ -115,3 +115,7 @@ The [local workspace](docs/workspace.md) records complete rule totals per projec
 - Agent Brain Cloud synthetic task payload, private PDF export and portable Windows evaluation package built/tested in CI.
 
 See [orchestration and trust boundaries](docs/orchestration.md), [workspace reports](docs/workspace.md) and [portable evaluation](beta/LEEME.txt). Native parser caching, broader scanner profiles, production agent automation, verified attestations, remote access and a security certification are not included. No production service or license change.
+
+### v0.5.1 pilot refinement
+
+REL004 flags a narrow Go `encoding/json` decoder pattern: local `NewDecoder`, direct `DisallowUnknownFields`, then `Decode(&value)`. It is a review signal, not proof of vulnerability or missing validation. Existing validated input can be benign. PERF003 and REL003 retain their fingerprints and gate semantics but identify reader/async-iteration and formatting-macro contexts. Do not waive on a method name or macro alone. The real-product pilot motivated these changes and cleanup of five unused bindings. See the pilot validation reports for context.

@@ -30,6 +30,7 @@ PLANS = {
     "SEC002": "Trace serialized bytes to their origin; verify trust and integrity requirements and test rejection of untrusted data.",
     "SEC003": "Trace command arguments and permissions; verify that unexpected input cannot alter the intended command.",
     "REL002": "Inspect the caught type, cleanup and caller expectations. Test an expected exception and an unexpected one.",
+    "REL004": "Trace input provenance and any earlier key validation. Test duplicate decoded keys and case aliases with the actual decoder and schema; do not assume unknown-field rejection is strict validation.",
     "REL003": "Trace the receiver type and invariant. Exercise the error or None path without assuming that every unwrap is reachable.",
     "PERF003": "Measure workload at two input sizes; check ordering, cancellation, limits and failure semantics before concurrency.",
     "PERF004": "Trace receiver and iterable, compare actual query counts at two batch sizes, and test rollback and ordering.",

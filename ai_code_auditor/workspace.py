@@ -9,7 +9,6 @@ from pathlib import Path
 import re
 import sqlite3
 import sys
-import unicodedata
 
 from . import __version__
 from .checks import RULES, PRIORITY

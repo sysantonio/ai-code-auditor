@@ -36,6 +36,8 @@ RULES = {
     "SEC002": ("Potentially unsafe Python deserialization", "Only deserialize pickle from trusted, integrity-protected sources. Prefer validated data formats for external input."),
     "SEC003": ("Explicit PHP shell execution", "Review argument handling and authorization. Prefer a constrained API to shell execution."),
     "REL002": ("Empty exception handler", "Make the intended fallback explicit and test failure propagation; an empty handler may be intentional."),
+    "REL004": ("Go JSON decoder may accept duplicate keys despite unknown-field rejection",
+               "Review whether this input requires exact, unique keys. Test duplicate and case-variant keys; use an explicit schema/key-validation boundary when required."),
     "REL003": ("Rust unwrap or expect call", "Review whether the error is impossible by construction; propagate errors at recoverable boundaries."),
     "PERF003": ("Await inside a loop", "Measure latency and consider bounded concurrency or batching only if ordering and side effects permit it."),
     "PERF004": ("Possible PHP database call per iteration", "Verify receiver type and query count. Prefer a set-based query or bounded batch if equivalent."),

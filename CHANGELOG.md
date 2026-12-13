@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- Add a conservative Go JSON validation review signal derived from the product pilot.
+- Contextualize asynchronous reader/iteration waits and Rust formatting-macro unwraps without silently relaxing the gate.
+- Remove unused imports and variables detected by Ruff on the auditor itself.
+
 ## 0.5.0
 
 - Add opt-in private incremental Python analysis cache, full graph rebuild and parity benchmark.
