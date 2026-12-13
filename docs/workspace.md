@@ -56,3 +56,9 @@ capture. External provenance is not verified; missing evidence is shown
 explicitly. HTML export is standalone and print-ready, writes exclusively to
 a new file, and includes only the projected workspace evidence. Review the
 project labels, counts and limitations before sharing with clients.
+
+## v0.5: metrics and PDF reports
+
+Python scans now include aggregate function count, explicit branch constructs, maximum per function, module and local import-edge counts, representative cycles, max local fan-out and exact duplicate groups. The workspace stores and displays these indicators; they are descriptive, not a cyclomatic complexity score or financial debt estimate. Other languages have coverage and rule counts only. Capture new v0.5 reports rather than importing older reports without metrics.
+
+Install the optional PDF export with `python -m pip install '.[pdf]'`. Use `aca-workspace export --project orders --format pdf --output client-report.pdf`. Reports use projected local evidence, fixed advice, scope, coverage, metrics, exceptions, external evidence and recent comparable history. No raw source, diagnostic locations or reviewer prose is included. Reports use base PDF fonts; unsupported characters in labels are replaced visibly. Review the report before sharing. The CI demo generates HTML and PDF and renders the PDF to images; synthetic examples are not client evidence.

@@ -35,7 +35,7 @@ def revision(root, value):
     return value
 
 
-def audit_git(root, ref, languages, allow_empty=False, boundaries=()):
+def committed_sources(root, ref, languages):
     root = Path(root)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("choose a regular directory within the local Git checkout")
@@ -93,9 +93,13 @@ def audit_git(root, ref, languages, allow_empty=False, boundaries=()):
         if offset != len(batch):
             raise ValueError("unexpected extra Git objects")
 
-    return audit_sources(sources(), languages, root.name,
-                         package_root=any(n == "__init__.py" for n, _, _ in entries),
-                         allow_empty=allow_empty, boundaries=boundaries)
+    return root.name, any(n == "__init__.py" for n, _, _ in entries), sources()
+
+
+def audit_git(root, ref, languages, allow_empty=False, boundaries=(), cache=None):
+    root_name, package_root, sources = committed_sources(root, ref, languages)
+    return audit_sources(sources, languages, root_name, package_root=package_root,
+                         allow_empty=allow_empty, boundaries=boundaries, cache=cache)
 
 
 def read_policy_blob(root, ref, path):

@@ -25,6 +25,7 @@ class Audit:
     findings: list
     bytes: int
     nodes: int
+    metrics: dict
 
 
 def language_of(name, languages):
@@ -123,7 +124,20 @@ def cycles(edges):
                 stack.append((target, iter(sorted(edges[target]))))
 
 
-def audit_sources(sources, languages, root_name, package_root=False, allow_empty=False, boundaries=()):
+def python_summary(raw, name, package, boundaries):
+    tree = ast.parse(raw.decode("utf-8-sig"), filename=name)
+    nodes = sum(1 for _ in ast.walk(tree))
+    if nodes > MAX_NODES:
+        raise ValueError("syntax tree exceeds 100,000 nodes")
+    checked = Checks(name, tree)
+    found = checked.findings
+    if boundaries:
+        from .architecture import match_boundaries, python_imports
+        found.extend(match_boundaries(name, "python", list(python_imports(tree)), boundaries))
+    return nodes, found, checked.duplicate_candidates, list(imports(tree, package)), checked.metrics
+
+
+def audit_sources(sources, languages, root_name, package_root=False, allow_empty=False, boundaries=(), cache=None):
     selected = tuple(sorted(set(languages)))
     if not selected or any(language not in LANGUAGES for language in selected):
         raise ValueError("unknown or empty language selection")
@@ -134,6 +148,7 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
     prefix = [root_name] if package_root else []
     count = total_bytes = total_nodes = 0
     seen = set()
+    metrics = {"functions": 0, "branches": 0, "maxBranches": 0}
     for name, raw in sources:
         name = safe_name(name)
         language = language_of(name, selected)
@@ -155,18 +170,21 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
                 if module in modules:
                     raise ValueError("ambiguous local module")
                 modules[module] = name
-                tree = ast.parse(raw.decode("utf-8-sig"), filename=name)
-                nodes = sum(1 for _ in ast.walk(tree))
-                if nodes > MAX_NODES:
-                    raise ValueError("syntax tree exceeds 100,000 nodes")
-                checked = Checks(name, tree)
-                found = checked.findings
-                if boundaries:
-                    from .architecture import match_boundaries, python_imports
-                    found.extend(match_boundaries(name, language, list(python_imports(tree)), boundaries))
-                for key, finding in checked.duplicate_candidates:
-                    duplicate_groups.setdefault(key, []).append(finding)
-                pending[module] = list(imports(tree, package))
+                cached = None
+                if cache is not None:
+                    from .cache import key_for
+                    key = key_for(raw, name, package, boundaries, cache.engine)
+                    cached = cache.get(key, name)
+                summary = cached if cached is not None else python_summary(raw, name, package, boundaries)
+                nodes, found, duplicates, candidates, stats = summary
+                if cache is not None and cached is None:
+                    cache.put(key, summary)
+                for k, finding in duplicates:
+                    duplicate_groups.setdefault(k, []).append(finding)
+                pending[module] = candidates
+                metrics["functions"] += stats["functions"]
+                metrics["branches"] += stats["branches"]
+                metrics["maxBranches"] = max(metrics["maxBranches"], stats["maxBranches"])
             else:
                 extension = rel.suffix.lower()
                 key = (language, extension == ".tsx")
@@ -199,7 +217,9 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
             target = full if full in modules else fallback
             if target in modules and target != source:
                 edges[source].setdefault(target, line)
+    cycle_count = 0
     for cycle in cycles(edges):
+        cycle_count += 1
         first = cycle[0]
         detail = " -> ".join(cycle)
         findings.append(Finding(
@@ -207,18 +227,21 @@ def audit_sources(sources, languages, root_name, package_root=False, allow_empty
         ))
         if len(findings) > MAX_FINDINGS:
             raise ValueError("scan exceeds 20,000 findings")
+    graph = {"modules": len(modules), "localEdges": sum(map(len, edges.values())),
+             "representativeCycles": cycle_count, "maxFanOut": max(map(len, edges.values()), default=0),
+             "duplicateGroups": sum(len({f.path for f in group}) >= 2 for group in duplicate_groups.values())}
     return Audit(count, coverage, sorted(findings, key=lambda f: (f.path, f.line, f.rule)),
-                 total_bytes, total_nodes)
+                 total_bytes, total_nodes, {"python": {**metrics, **graph}})
 
 
-def audit_local(root, languages=("python",), boundaries=()):
+def audit_local(root, languages=("python",), boundaries=(), cache=None):
     root = Path(root)
     def sources():
         for path in paths(root, languages):
             yield path.relative_to(root).as_posix(), read_regular(path)
     return audit_sources(sources(), languages, root.absolute().name,
                          package_root=(root / "__init__.py").is_file()
-                         and not (root / "__init__.py").is_symlink(), boundaries=boundaries)
+                         and not (root / "__init__.py").is_symlink(), boundaries=boundaries, cache=cache)
 
 
 def scan(root):

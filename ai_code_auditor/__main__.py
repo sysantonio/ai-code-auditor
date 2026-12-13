@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import sqlite3
 
 from . import __version__
 from .architecture import policy
@@ -53,6 +54,7 @@ def baseline(path, languages=("python",)):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Review local source without executing it.")
+    parser.add_argument("--cache", type=Path, help="optional private Python incremental cache DB")
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--languages", default="python", help="python (default), all, or comma-separated language IDs")
@@ -78,8 +80,12 @@ def main(argv=None):
         parser.error("--git-base and --git-head must be supplied together")
     if (args.validate_review or args.reviewer) and args.write_baseline:
         parser.error("--validate-review cannot create a baseline")
+    cache = None
     try:
         languages = language_selection(args.languages)
+        if args.cache:
+            from .cache import Cache
+            cache = Cache(args.cache)
         if args.exceptions_base and not args.git_base:
             raise ValueError("--exceptions-base requires both Git revisions")
         if (args.exceptions or args.exceptions_base) and args.write_baseline:
@@ -98,12 +104,12 @@ def main(argv=None):
             raise ValueError("use exact Git comparison or a full scan with architecture policies")
         base_report = None
         if args.git_base:
-            base_report = audit_git(args.root, args.git_base, languages, allow_empty=True, boundaries=boundaries)
-            result = audit_git(args.root, args.git_head, languages, boundaries=boundaries)
+            base_report = audit_git(args.root, args.git_base, languages, allow_empty=True, boundaries=boundaries, cache=cache)
+            result = audit_git(args.root, args.git_head, languages, boundaries=boundaries, cache=cache)
             known = Counter(f.fingerprint for f in base_report.findings)
         else:
             known = baseline(args.baseline, languages)
-            result = audit_local(args.root, languages, boundaries=boundaries)
+            result = audit_local(args.root, languages, boundaries=boundaries, cache=cache)
         findings = result.findings
         if args.write_baseline:
             hashes = sorted(f.fingerprint for f in findings)
@@ -122,6 +128,8 @@ def main(argv=None):
             "base": args.git_base, "head": args.git_head,
             "files": result.files, "coverage": result.coverage,
             "bytes": result.bytes, "nodes": result.nodes,
+            "metrics": result.metrics,
+            "cache": cache.stats() if cache is not None else None,
             "architectureBoundaries": len(boundaries),
             "total": len(findings), "existing": len(findings) - len(new),
             "new": len(new), "blocking": blocking, "failOn": args.fail_on,
@@ -162,10 +170,13 @@ def main(argv=None):
             }
         display(args.format, report)
         return int(bool(blocking or policy_blocking))
-    except (ValueError, OSError, RecursionError) as exc:
+    except (ValueError, OSError, RecursionError, sqlite3.Error) as exc:
         # Keep JSON/SARIF stdout empty on incomplete analysis.
         print(f"Cannot complete review: {exc}", file=sys.stderr)
         return 2
+    finally:
+        if cache is not None:
+            cache.close()
 
 
 if __name__ == "__main__":

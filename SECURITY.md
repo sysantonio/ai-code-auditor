@@ -13,3 +13,7 @@ scanner commands are run separately by the operator; never execute untrusted
 project code or send private inventories without authorization.
 
 The v0.4 workspace is a single-operator loopback-only read-only HTTP service with a secret token via Basic authentication. Do not expose it directly or through a reverse proxy. Store reports and the database in an owner-controlled directory. External reports and named agent identities are not authenticated; exception policies must be independently approved and protected. No automatic scanner execution or patch application occurs.
+
+## v0.5
+
+The optional cache is operator-owned and not an authenticated evidence store; do not restore untrusted caches. Docker execution is opt-in with a trusted local daemon and approved exact image ID. Never run hostile candidate code on a shared or privileged host. The unittest profile intentionally executes reviewed Python code only after explicit approval; report hashes do not authenticate the test harness or runner. Agent Brain demo export is synthetic-only. PDF and portable outputs are local evaluation artifacts; Windows binaries are not code signed. No production deployment or independent security certification is asserted.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- Add opt-in private incremental Python analysis cache, full graph rebuild and parity benchmark.
+- Report Python maintainability and dependency indicators in the workspace.
+- Run fixed Ruff/Semgrep profiles in bounded offline Docker containers, plus explicitly approved unittest evidence capture.
+- Generate revision-bound correction plans and verify selected target resolution with JUnit evidence.
+- Export a synthetic Agent Brain Cloud task payload without automatic provider calls.
+- Generate standalone PDF client reports; assemble and relocate-test a portable Windows x64 beta.
+- Retain previous analyzer adapters, AST rules and trusted-base governance.
+
 ## 0.4.0
 
 - Private SQLite project workspace with immutable audit history, authenticated loopback dashboard and standalone HTML export.

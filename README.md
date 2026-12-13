@@ -106,3 +106,12 @@ automatic calls to Codex/Claude/Gemini. No license change.
 ## v0.4 · Private audit workspace
 
 The [local workspace](docs/workspace.md) records complete rule totals per project and commit, distinguishes new/old signals and exceptions, and exports a standalone HTML client report. [Expiring exceptions](docs/exceptions.md) are exact-fingerprint approvals read from the trusted base in CI; expired or ambiguous matches block even for existing debt. Named reviewer responses (`--reviewer LABEL=FILE`) expose structural disagreements without changing the gate. Five additional analyzer-report adapters accept PHPStan, Psalm, Ruff, ESLint and Clippy evidence. They never run target code or establish scanner provenance. PERF009 links supported local Eloquent model relationship declarations to direct or immediately assigned collection queries, checking explicit literal/default eager loads. It is a narrow static signal, not full framework or dataflow analysis. See the architecture and evidence guides. No server deployment or license change.
+
+## v0.5 · Incremental review and correction workflows
+
+- Opt-in content-addressed Python cache; global graph, exceptions and gates are recomputed. Descriptive Python maintainability/dependency metrics in reports and the workspace.
+- `aca-run`: fixed Ruff/Semgrep profiles on committed Python snapshots in a reviewed local Docker image; explicit opt-in unittest profile for reviewed code only.
+- `aca-plan`: prioritized revision-bound correction proposals (not automatic patches); `aca-verify --plan` checks selected targets against the candidate and test evidence.
+- Agent Brain Cloud synthetic task payload, private PDF export and portable Windows evaluation package built/tested in CI.
+
+See [orchestration and trust boundaries](docs/orchestration.md), [workspace reports](docs/workspace.md) and [portable evaluation](beta/LEEME.txt). Native parser caching, broader scanner profiles, production agent automation, verified attestations, remote access and a security certification are not included. No production service or license change.
