@@ -22,7 +22,10 @@ MARKERS = {
 CONFIG = {"CONF001":"Literal debug enabled in environment configuration",
           "CONF002":"Literal wildcard CORS origin in environment configuration",
           "CONF003":"Explicit privileged container flag in YAML",
-          "CONF004":"Pull-request-target workflow requires independent trust-boundary review"}
+          "CONF004":"Pull-request-target workflow requires independent trust-boundary review",
+          "CONF005":"Literal Docker daemon socket mount requires trust-boundary review",
+          "CONF006":"Literal host network namespace setting",
+          "CONF007":"Literal host PID namespace setting"}
 RULES = {**{k:"Potential credential material" for k in MARKERS},**CONFIG}
 TEXT_SUFFIXES={".py",".php",".js",".jsx",".ts",".tsx",".mjs",".cjs",".mts",".cts",".go",".rs",".java",
                ".json",".yaml",".yml",".toml",".ini",".conf",".sql",".sh",".ps1",".pem",".key",".xml",
@@ -54,6 +57,13 @@ def redact_line(name,line,number,locations):
     if p.suffix.lower() in (".yaml",".yml"):
         if PRIVILEGED.fullmatch(line):
             rules.add("CONF003")
+        if not line.lstrip().startswith("#"):
+            if re.match(r"""^\s*(?:-\s*|source\s*:\s*|target\s*:\s*)['"]?/var/run/docker\.sock(?:['":\s]|$)""",line):
+                rules.add("CONF005")
+            if re.fullmatch(r"""[\s-]*network_mode\s*:\s*['"]?host['"]?\s*(?:#.*)?""",line,re.I):
+                rules.add("CONF006")
+            if re.fullmatch(r"""[\s-]*pid\s*:\s*['"]?host['"]?\s*(?:#.*)?""",line,re.I):
+                rules.add("CONF007")
         if name.startswith(".github/workflows/") and re.search(r"\bpull_request_target\b",line) and not line.lstrip().startswith("#"):
             rules.add("CONF004")
     if not rules:
@@ -61,7 +71,7 @@ def redact_line(name,line,number,locations):
     ref=sha256(name.encode("utf-8")).hexdigest()
     for rule in sorted(rules):
         item={"rule":rule,"fileRef":ref,"line":number,
-              "priority":"high" if rule.startswith("CRED") or rule=="CONF003" else "medium"}
+              "priority":"high" if rule.startswith("CRED") or rule in {"CONF003","CONF005","CONF007"} else "medium"}
         if locations:
             item["path"]=name
         yield item

@@ -29,6 +29,7 @@ PLANS = {
     "SEC001": "Trace command construction and trust boundaries; test literal arguments and rejection of unexpected input.",
     "SEC002": "Trace serialized bytes to their origin; verify trust and integrity requirements and test rejection of untrusted data.",
     "SEC004": "Trace the local assignment chain and actual database receiver. Verify parameter binding and tests for untrusted values; do not infer reachability from syntax alone.",
+    "SEC006": "Trace the typed request, straight-line assignments and first SQL argument. Verify value binding and identifier allowlists; inspect validation and test the intended input contract.",
     "SEC005": "Trace the input and dynamic evaluation boundary. Verify the intended data contract and replace evaluation with constrained parsing where appropriate.",
     "SEC003": "Trace command arguments and permissions; verify that unexpected input cannot alter the intended command.",
     "REL002": "Inspect the caught type, cleanup and caller expectations. Test an expected exception and an unexpected one.",
