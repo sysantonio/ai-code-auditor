@@ -36,6 +36,7 @@ aca-consolidate = "ai_code_auditor.consolidate:main"
 aca-secrets = "ai_code_auditor.secrets:main"
 aca-portfolio = "ai_code_auditor.portfolio:main"
 aca-benchmark = "ai_code_auditor.benchmark:main"
+aca-handoff = "ai_code_auditor.handoff:main"
 
 [tool.setuptools]
 packages = ["ai_code_auditor"]
