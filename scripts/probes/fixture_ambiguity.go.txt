@@ -1,0 +1,41 @@
+package flightrecorder
+
+import (
+	"bytes"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+// Characterization only: this test confirms the existing behavior on synthetic data.
+// A future strict loader should replace it with a rejection assertion.
+func TestACAProbeDuplicateFixtureStatus(t *testing.T) {
+	rec, err := New(Route{Method: "GET", Path: "/probe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	f, err := rec.Capture(h, httptest.NewRequest("GET", "/probe", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved bytes.Buffer
+	if err := rec.Save(&saved, f); err != nil {
+		t.Fatal(err)
+	}
+	duplicate := strings.Replace(saved.String(), "\"status\": 200", "\"status\": 200,\n  \"status\": 201", 1)
+	if duplicate == saved.String() {
+		t.Fatal("fixture changed; cannot characterize")
+	}
+	loaded, err := rec.Load(strings.NewReader(duplicate))
+	if err != nil {
+		t.Fatalf("loader rejected duplicate field: %v", err)
+	}
+	if loaded.data.Status != 201 {
+		t.Fatalf("unexpected decoded status: %d", loaded.data.Status)
+	}
+	t.Log("ACA_PROBE duplicate fixture field accepted; conflicting status uses last value")
+}

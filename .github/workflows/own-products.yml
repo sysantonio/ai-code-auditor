@@ -62,6 +62,23 @@ jobs:
           persist-credentials: false
       - name: Audit immutable runtime scopes and test workspace imports
         run: python -m scripts.own_products
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: pilots/api-flight-recorder/go.mod
+          cache: false
+      - name: Confirm fixture loader ambiguity in a disposable copy
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+          GOTOOLCHAIN: 'local'
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cp pilots/api-flight-recorder/{go.mod,fixture.go,recorder.go,recorder_test.go} "$work/"
+          cp -r pilots/api-flight-recorder/testdata "$work/"
+          cp scripts/probes/fixture_ambiguity.go.txt "$work/aca_probe_test.go"
+          (cd "$work" && go test -count=1 -v -timeout=60s .) | tee own-product-audits/go-fixture-probe.txt
+          grep -q 'ACA_PROBE duplicate fixture field accepted' own-product-audits/go-fixture-probe.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

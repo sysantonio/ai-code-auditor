@@ -79,6 +79,10 @@ def project(root, case, temp, store, output):
         if completed.returncode not in (0,1):
             raise RuntimeError("Ruff incomplete")
         normalized=import_report("ruff",completed.stdout)
+        for finding in json.loads(completed.stdout):
+            location=Path(finding["filename"]).resolve().relative_to(stage.resolve()).as_posix()
+            print("ACA_RUFF "+json.dumps({"project":label,"rule":finding["code"],
+                "path":str(PurePosixPath(case["root"])/location),"line":finding["location"]["row"]}),flush=True)
         n=len(normalized["signals"])
         external={"schemaVersion":1,"provenanceVerified":False,"signals":n,
                   "verdict":"INCOMPLETE" if normalized["status"]=="INCOMPLETE" else "BLOCK" if n else "REVIEW",
