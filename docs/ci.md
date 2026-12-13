@@ -62,3 +62,63 @@ without an import are not covered by this rule. Keep the policy under independen
 review. A clean result is not proof of architectural isolation.
 
 For v0.4 use `exceptions: exceptions.json` on the same pinned Action. The policy is read from the exact base revision. See [exception policy](exceptions.md). A passing internal gate is not proof of no findings; totals, existing debt, waived rows and exception policy blocks are reported separately.
+
+## Reusable pull-request workflow
+
+The reusable workflow in this repository is an opt-in wrapper around the
+reviewed v0.7 composite action. Pin the **workflow's** reviewed commit SHA
+(not a moving branch) in the caller:
+
+~~~yaml
+name: ACA review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: aca-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  static-review:
+    uses: sysantonio/ai-code-auditor/.github/workflows/reusable-pr-audit.yml@REVIEWED_WORKFLOW_SHA
+    with:
+      root: '.'
+      languages: php
+      fail-on: high
+      upload-report: false
+~~~
+
+Replace REVIEWED_WORKFLOW_SHA with the full reviewed commit that actually
+contains this reusable workflow. This example starts with high-priority
+new code signals; select all once the team's triage policy is established.
+Use the caller's actual language list and scan scope. For a cost-controlled
+pilot use `types: [labeled]` and add a job condition
+`github.event.label.name == 'aca-review'`. Do not make a label-only
+workflow a required check: skipping a job is not evidence that an audit
+ran on the current revision. Once runner availability is confirmed, enable
+ordinary PR events and review the exact required check names.
+
+The job runs on the caller's GitHub-hosted runner with read-only contents
+permission, without inherited secrets, target dependency installation,
+target application execution, or posting private source to this repository.
+Only ordinary pull_request events are supported; other events fail before
+checkout. The merge-ref checkout supplies Git objects, but the analyzer
+reads the exact base/head SHAs from the PR event. Missing objects, merge
+conflicts, missing directories and incomplete scans must not be interpreted
+as a passing review. GitHub may not schedule a conflicted pull request.
+
+Detailed report upload is OFF by default. If explicitly enabled in an
+approved private caller, JSON and SARIF are stored as artifacts in that
+caller repository for seven days, including on a completed blocking
+analysis. Incomplete runs without a report remain failed. Do not pass
+secrets, use pull_request_target, or enable public report upload for
+private material. A separate review of the workflow and required-check
+configuration is still necessary. This integration runs the static code
+gate only: Gitleaks, dependency, infrastructure, SQL and API evidence
+remain separate channels. No automatic fix, merge or deployment occurs.
+
+The public auditor repository also uses this reusable workflow for
+self-review of its Python source. That smoke check is intentionally
+separate from the full test matrix and does not replace synthetic
+positive/negative contracts.

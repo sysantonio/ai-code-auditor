@@ -1,0 +1,71 @@
+name: Reusable committed-source PR audit
+on:
+  workflow_call:
+    inputs:
+      root:
+        description: Relative source root
+        type: string
+        default: '.'
+      languages:
+        description: Comma-separated language IDs or all
+        type: string
+        default: 'all'
+      fail-on:
+        description: all or high investigation priority
+        type: string
+        default: 'all'
+      architecture:
+        description: Optional policy path at trusted base SHA
+        type: string
+        default: ''
+      exceptions:
+        description: Optional exception policy path at trusted base SHA
+        type: string
+        default: ''
+      upload-report:
+        description: Opt in to storing detailed JSON and SARIF in the caller repository
+        type: boolean
+        default: false
+      artifact-name:
+        description: Unique artifact name if upload is enabled
+        type: string
+        default: aca-pr-audit
+permissions:
+  contents: read
+jobs:
+  audit:
+    name: Committed-source audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require ordinary pull_request event
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          echo "Audit incomplete: only the unprivileged pull_request event is supported."
+          exit 2
+      # Check out the ordinary PR merge ref to make both parent histories
+      # available; the analyzer independently reads the exact event SHAs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - uses: sysantonio/ai-code-auditor@04f41c4e16d015ed8e0b1f6fbea7eb407a366fba
+        id: audit
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+          head: ${{ github.event.pull_request.head.sha }}
+          root: ${{ inputs.root }}
+          languages: ${{ inputs.languages }}
+          fail-on: ${{ inputs.fail-on }}
+          architecture: ${{ inputs.architecture }}
+          exceptions: ${{ inputs.exceptions }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && inputs.upload-report && steps.audit.outputs.report-dir != ''
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ steps.audit.outputs.report-dir }}
+          if-no-files-found: error
+          retention-days: 7
