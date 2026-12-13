@@ -45,7 +45,7 @@ def counts(raw, allowed, maximum=20_000):
 def project(report, commit):
     need(isinstance(report, dict) and type(report.get("schemaVersion")) is int
          and report["schemaVersion"] == 1 and report.get("toolVersion") == __version__,
-         "use an audit report from the installed v0.4 version")
+         "use an audit report from the installed auditor version")
     need(match(commit, SHA), "invalid commit SHA")
     mode = report.get("scanMode")
     need(mode in ("full", "baseline", "git"), "invalid scan mode")

@@ -95,7 +95,10 @@ class ConsolidationTests(TestCase):
     def test_sql_and_api_evidence_scope(self):
         m=self.manifest(("code","sql-performance","api-regression"))
         self.add(m,"sql-performance",{"schema_version":1,"redacted":True,"failed":True,
-                                      "reasons":["scan_change"],"before":{"samples":3},"after":{"samples":3}})
+                                      "reasons":["scan_change"],"before":{"samples":3,"median_ms":1},
+                                      "after":{"samples":3,"median_ms":1},
+                                      "budget":{"min_samples":3,"max_percent":20,"min_ms":5,"fail_on_scan":True},
+                                      "scan_changes":[{}]})
         self.add(m,"api-regression",{"kind":"aca-api-regression","commit":self.head,"cases":[
             {"label":"case-1","baselineChanges":0,"candidateChanges":1,"error":False}]})
         result=consolidate(m,self.root)
@@ -110,4 +113,14 @@ class ConsolidationTests(TestCase):
         m=self.manifest()
         m["evidence"][0]["path"]="../code.json"
         with self.assertRaises(ValueError):
+            consolidate(m,self.root)
+
+
+    def test_performance_cannot_omit_failed_budget(self):
+        m=self.manifest(("code","sql-performance"))
+        self.add(m,"sql-performance",{"schema_version":1,"redacted":True,"failed":False,
+            "reasons":[],"before":{"samples":3,"median_ms":1},"after":{"samples":3,"median_ms":50},
+            "budget":{"min_samples":3,"max_percent":20,"min_ms":5,"fail_on_scan":True},
+            "scan_changes":[]})
+        with self.assertRaisesRegex(ValueError,"contradict"):
             consolidate(m,self.root)

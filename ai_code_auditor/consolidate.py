@@ -7,6 +7,7 @@ import argparse
 from hashlib import sha256
 from html import escape
 import json
+import math
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -90,7 +91,7 @@ def dependencies(doc,commit):
     return result(status,len(signals),{"expectedPackages":expected,"checkedPackages":checked,"inventoryScope":scope})
 
 def migrations(doc,commit):
-    require(doc.get("head")==commit,"migration revision mismatch")
+    require(doc.get("schemaVersion")==1 and doc.get("head")==commit,"migration revision mismatch")
     status=doc.get("verdict")
     findings=doc.get("findings")
     issues=doc.get("policyIssues")
@@ -101,6 +102,7 @@ def migrations(doc,commit):
             and integer(doc.get("matched"),4096) and doc["files"]<=doc["matched"],
             "invalid migration report")
     require(all(isinstance(f,dict) and type(f.get("blocking")) is bool for f in findings),"invalid migration findings")
+    require(doc["files"]+len(incomplete)==doc["matched"],"migration coverage disagrees")
     blocking=sum(f["blocking"] for f in findings)
     require(blocking==doc["blocking"] and type(doc.get("failed")) is bool and
             doc["failed"]==(status in ("BLOCK","INCOMPLETE")),"migration gate mismatch")
@@ -118,13 +120,49 @@ def performance(doc,commit):
              "temp_written_missing","temp_written_increase","scan_change"}
     require(isinstance(reasons,list) and all(isinstance(x,str) and x in allowed for x in reasons)
             and len(set(reasons))==len(reasons) and doc["failed"]==bool(reasons),"invalid SQL performance gate")
+    def numeric(n,maximum=1e12):
+        return type(n) in (int,float) and math.isfinite(n) and 0<=n<=maximum
     samples=[]
+    medians=[]
     for side in ("before","after"):
         row=record(doc.get(side))
-        require(integer(row.get("samples"),256) and row["samples"]>0,"missing SQL samples")
+        require(integer(row.get("samples"),256) and row["samples"]>0
+                and numeric(row.get("median_ms")),"missing or invalid SQL samples")
         samples.append(row["samples"])
+        medians.append(row["median_ms"])
+    budget=record(doc.get("budget"))
+    require(integer(budget.get("min_samples"),256) and budget["min_samples"]>=1
+            and numeric(budget.get("max_percent"),100000) and numeric(budget.get("min_ms"),86400000)
+            and type(budget.get("fail_on_scan")) is bool,"invalid SQL performance budget")
+    changes=doc.get("scan_changes")
+    require(isinstance(changes,list) and len(changes)<=8192
+            and all(isinstance(s,dict) for s in changes),"invalid access-path evidence")
+    expected=set()
+    if min(samples)<budget["min_samples"]:
+        expected.add("insufficient_samples")
+    if medians[1]>medians[0]+max(budget["min_ms"],medians[0]*(budget["max_percent"]/100)):
+        expected.add("timing")
+    if changes and budget["fail_on_scan"]:
+        expected.add("scan_change")
+    for limit,median,missing,increase in (
+        ("max_read_blocks_increase","median_shared_read","shared_read_missing","shared_read_increase"),
+        ("max_temp_blocks_increase","median_temp_written","temp_written_missing","temp_written_increase"),
+    ):
+        cap=budget.get(limit)
+        if cap is None:
+            continue
+        require(integer(cap,2**52),"invalid SQL IO budget")
+        old,new=(doc[side].get(median) for side in ("before","after"))
+        require(all(v is None or numeric(v,2**52) for v in (old,new)),"invalid SQL IO evidence")
+        if old is None or new is None:
+            expected.add(missing)
+        elif new-old>cap:
+            expected.add(increase)
+    require(expected==set(reasons),"SQL performance reasons contradict reported measurements")
     status="INCOMPLETE" if any(r in reasons for r in ("insufficient_samples","shared_read_missing","temp_written_missing")) else "BLOCK" if reasons else "REVIEW"
-    return result(status,len(reasons),{"beforeSamples":samples[0],"afterSamples":samples[1],"reasons":sorted(reasons)})
+    return result(status,len(reasons),{"beforeSamples":samples[0],"afterSamples":samples[1],
+                  "beforeMedianMs":medians[0],"afterMedianMs":medians[1],"reasons":sorted(reasons)})
+
 
 def api(doc,commit):
     # Local harness contract, not an existing API Flight Recorder native format.

@@ -326,3 +326,60 @@ jobs:
           path: ${{ runner.temp }}/AI Code Auditor Beta/
           if-no-files-found: error
           retention-days: 14
+
+  consolidated-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/migration-guard
+          ref: 3c1028af3bbe478e3cde9a7184869dfb06558089
+          path: pilots/migration-guard
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/sql-time-machine
+          ref: 6fbf45813e812eb5c9afe2850ccbe5cf6073c5d9
+          path: pilots/sql-time-machine
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/api-flight-recorder
+          ref: e1305a71bcb3161f9a4581636472400c807eed4a
+          path: pilots/api-flight-recorder
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: pilots/api-flight-recorder/go.mod
+          cache: false
+      - run: cargo build --locked --release --manifest-path pilots/sql-time-machine/Cargo.toml
+      - name: Combine actual local scanner and replay reports
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+          GOTOOLCHAIN: 'local'
+        run: python -m scripts.v06_demo
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: consolidated-synthetic-evidence
+          path: consolidated-demo/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Explicit live dependency query for public inventories only
+        run: python -m scripts.public_dependencies
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: public-dependency-evidence
+          path: dependency-pilot/
+          if-no-files-found: error
+          retention-days: 14

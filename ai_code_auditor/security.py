@@ -56,6 +56,8 @@ def redact_line(name,line,number,locations):
             rules.add("CONF003")
         if name.startswith(".github/workflows/") and re.search(r"\bpull_request_target\b",line) and not line.lstrip().startswith("#"):
             rules.add("CONF004")
+    if not rules:
+        return
     ref=sha256(name.encode("utf-8")).hexdigest()
     for rule in sorted(rules):
         item={"rule":rule,"fileRef":ref,"line":number,
