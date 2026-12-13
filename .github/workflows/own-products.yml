@@ -1,0 +1,71 @@
+name: Own public product audit (read-only)
+on:
+  push:
+    branches: ['validation/own-products-v05']
+permissions:
+  contents: read
+jobs:
+  portfolio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install --only-binary=:all: -r requirements-multilang.txt ruff==0.11.13
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/migration-guard
+          ref: 3c1028af3bbe478e3cde9a7184869dfb06558089
+          path: pilots/migration-guard
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/sql-time-machine
+          ref: 6fbf45813e812eb5c9afe2850ccbe5cf6073c5d9
+          path: pilots/sql-time-machine
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/slotproof
+          ref: 41440d60cc91383286cc46e1b8731286317e9b83
+          path: pilots/slotproof
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/api-flight-recorder
+          ref: 6f2e064e792cdf6e653a16b9b320975b0ab47179
+          path: pilots/api-flight-recorder
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/webhook-ledger
+          ref: b13dd730aaef0acc8d67f480d8319c11b524d53f
+          path: pilots/webhook-ledger
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/lateframe
+          ref: daca678f496e39a685d46a169415a8b083ed1dcf
+          path: pilots/lateframe
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Audit immutable runtime scopes and test workspace imports
+        run: python -m scripts.own_products
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: own-public-product-audits
+          path: own-product-audits/
+          if-no-files-found: error
+          retention-days: 14
